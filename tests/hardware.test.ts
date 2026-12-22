@@ -3,6 +3,7 @@ import type { SaleDto } from '../src/application/types';
 import {
   type ActivePosScreenContext,
   applyContainerTare,
+  createScaleFrameReader,
   createScaleStabilityTracker,
   extractSerialFrames,
   getScalePollCommand,
@@ -60,6 +61,29 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     expect(parseScaleFrameDetailed('EEEE').kind).toBe('overload');
     expect(parseScaleFrameDetailed('OVERLOAD').kind).toBe('overload');
     expect(parseScaleAsciiFrame('---ERROR---')).toBeNull();
+  });
+
+  it('follows the message layout in the Torrey PCR manual, page 18', () => {
+    const read = (text: string) => {
+      const reader = createScaleFrameReader();
+      return extractSerialFrames('', text).frames.map((f) => reader.read(f));
+    };
+    const kinds = (text: string) => read(text).map((r) => r.kind);
+
+    // The state comes on its own line, and the weight after it must not be sold.
+    expect(kinds('NEG.\r  0.020 kg \r')).toEqual(['negative', 'negative']);
+    expect(kinds('NEG.\r- 0.020 kg \r')).toEqual(['negative', 'negative']);
+    expect(kinds('OVER LOAD\r 40.150 kg \r')).toEqual(['overload', 'overload']);
+    expect(kinds('OUT OF RANGE\r 20.000 kg \r')).toEqual(['overload', 'overload']);
+    // Only the weight right after the warning is blocked, and "NET" (tare on the scale) blocks none.
+    expect(kinds('NEG.\r- 0.020 kg \r  1.250 kg \r').at(-1)).toBe('weight');
+    const net = read('NET\r  1.250 kg \r').at(-1);
+    expect(net?.kind === 'weight' && net.reading.weightMilli).toBe(1250);
+  });
+
+  it('converts ounces and refuses units it does not know, instead of taking them as kilos', () => {
+    expect(parseScaleAsciiFrame(' 16.000 oz')?.weightMilli).toBe(454);
+    expect(parseScaleAsciiFrame('  5.000 tj')).toBeNull();
   });
 
   it('requires consecutive matching readings to confirm Torrey PCR stability and computes container tare', () => {

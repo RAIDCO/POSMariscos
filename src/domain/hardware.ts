@@ -2,7 +2,7 @@ import type { Milli } from './money';
 import { MILLI_PER_UNIT } from './money';
 
 export type ScaleProtocol = 'TORREY_PCR' | 'TORREY_CONTINUOUS' | 'RHINO' | 'GENERIC';
-export type ScaleUnit = 'kg' | 'g' | 'lb';
+export type ScaleUnit = 'kg' | 'g' | 'lb' | 'oz';
 export type ScaleStatus = 'ok' | 'negative' | 'overload';
 
 export interface ScaleReading {
@@ -30,8 +30,8 @@ export function normalizeScaleProtocol(raw: string | undefined): ScaleProtocol {
 }
 
 /**
- * Byte sent to ask for the weight. Torrey PCR scales are expected to answer an ASCII 'P' (0x50);
- * confirm it with the real scale in Ajustes > Equipo, which also tries scales that talk on their own.
+ * Byte sent to ask for the weight. The Torrey PCR manual (code 13100938, page 18): send an ASCII
+ * "P" and the scale answers with the weight and a CR.
  */
 export function getScalePollCommand(protocol: ScaleProtocol): Uint8Array | null {
   if (protocol === 'TORREY_PCR') {
@@ -138,7 +138,7 @@ export function resolveBarcodeScanRouting(
   };
 }
 
-const OVERLOAD_PATTERN = /^(?:[-=]{4,}|E{3,}|O[VL]|OVER|HH\.?HH|FULL)$/i;
+const OVERLOAD_PATTERN = /^(?:[-=]{4,}|E{3,}|O[VL]|OVER(?: ?LOAD)?|OUT OF RANGE|HH\.?HH|FULL)$/i;
 
 /**
  * Detailed ASCII parser for Torrey PCR / L-PCR / L-EQ, Rhino, and CAS scales.
@@ -152,6 +152,7 @@ export function parseScaleFrameDetailed(rawFrame: string): ParsedScaleFrame {
   if (OVERLOAD_PATTERN.test(upper) || upper.includes('OVERLOAD') || upper.includes('EEEE')) {
     return { kind: 'overload', rawFrame: cleaned };
   }
+  if (/^NEG\.?$/.test(upper)) return { kind: 'negative', rawFrame: cleaned };
 
   const isExplicitlyStable = upper.startsWith('ST') || /\bST\b/.test(upper);
   const isExplicitlyUnstable =
@@ -160,7 +161,7 @@ export function parseScaleFrameDetailed(rawFrame: string): ParsedScaleFrame {
   const stable = !isExplicitlyUnstable;
 
   // Match optional sign, optional spaces (Torrey/Rhino pad between sign and digits), digits, optional unit
-  const match = /([+-])?\s*(\d+(?:\.\d+)?)\s*(KG|G|GR|LB|LBS)?/i.exec(cleaned);
+  const match = /([+-])?\s*(\d+(?:\.\d+)?)\s*([A-Z]+)?/i.exec(cleaned);
   if (!match?.[2]) return { kind: 'noise', rawFrame: cleaned };
 
   if (match[1] === '-') {
@@ -182,6 +183,12 @@ export function parseScaleFrameDetailed(rawFrame: string): ParsedScaleFrame {
   } else if (rawUnit === 'LB' || rawUnit === 'LBS') {
     unit = 'lb';
     weightMilli = Math.round(numericValue * 453.59237);
+  } else if (rawUnit === 'OZ') {
+    unit = 'oz';
+    weightMilli = Math.round(numericValue * 28.349523125);
+  } else if (rawUnit !== 'KG') {
+    // Reading an unknown unit as kilos would charge the wrong amount.
+    return { kind: 'noise', rawFrame: cleaned };
   } else {
     unit = 'kg';
     weightMilli = Math.round(numericValue * MILLI_PER_UNIT);
@@ -208,6 +215,38 @@ export function parseScaleFrameDetailed(rawFrame: string): ParsedScaleFrame {
 export function parseScaleAsciiFrame(rawFrame: string): ScaleReading | null {
   const parsed = parseScaleFrameDetailed(rawFrame);
   return parsed.kind === 'weight' ? parsed.reading : null;
+}
+
+/**
+ * Reads the lines of a scale in order. The Torrey PCR sends its state on a line of its own before
+ * the weight ("NEG.", "OVER LOAD", "OUT OF RANGE"), so the weight that follows is not for sale.
+ */
+export function createScaleFrameReader(): {
+  read(rawFrame: string): ParsedScaleFrame;
+  reset(): void;
+} {
+  let warning: 'negative' | 'overload' | null = null;
+  return {
+    read(rawFrame) {
+      const parsed = parseScaleFrameDetailed(rawFrame);
+      if (parsed.kind === 'weight' && warning) {
+        const kind = warning;
+        warning = null;
+        return { kind, rawFrame: parsed.reading.rawFrame };
+      }
+      const isWordOnly = !/\d/.test(rawFrame);
+      if (parsed.kind !== 'noise') {
+        warning =
+          isWordOnly && (parsed.kind === 'negative' || parsed.kind === 'overload')
+            ? parsed.kind
+            : null;
+      }
+      return parsed;
+    },
+    reset() {
+      warning = null;
+    },
+  };
 }
 
 /**
@@ -255,15 +294,15 @@ export function createScaleStabilityTracker(
   };
 }
 
-/** Serial speeds to try when looking for a scale, most common first. */
-export const SCALE_BAUD_RATES = [9600, 4800, 2400, 19200] as const;
+/** Serial speeds to try. Torrey recommends 115200 for the PCR; older RS-232 scales use the rest. */
+export const SCALE_BAUD_RATES = [115200, 9600, 4800, 2400, 19200] as const;
 
 /**
  * True for text that can only be a weight ("ST,GS,+  1.250kg", "  1.250 kg", "0.000"). Stricter
  * than the parser on purpose: at the wrong speed a port delivers garbage that may contain digits.
  */
 export function looksLikeWeightFrame(frame: string): boolean {
-  return /^(?:[A-Z]{1,4}[,\s]*)*[+-]?\s*\d{1,3}\.\d{1,4}\s*(?:kg|g|gr|lb|lbs)?$/i.test(
+  return /^(?:[A-Z]{1,4}[,\s]*)*[+-]?\s*\d{1,3}\.\d{1,4}\s*(?:kg|g|gr|lb|lbs|oz)?$/i.test(
     frame.trim(),
   );
 }

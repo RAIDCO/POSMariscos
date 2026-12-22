@@ -72,6 +72,16 @@ export function setLastSyncResult(
   setSetting(db, 'last_cloud_sync_error', '', nowIso);
 }
 
+function publicKeyFromEnv(): string | null {
+  const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  return key && !isServiceRoleKey(key) ? key : null;
+}
+
+/** The cloud answers nobody without the store account, so an address and a key are not enough. */
+export function isCloudReady(creds: CloudCredentials): boolean {
+  return Boolean(creds.supabaseUrl && creds.supabaseKey && creds.email);
+}
+
 export function readCloudCredentials(
   db: Database.Database,
   cipher: SecretCipher = plainTextCipher,
@@ -85,7 +95,7 @@ export function readCloudCredentials(
   const storedPassword = get('supabase_password');
   return {
     supabaseUrl: get('supabase_url') ?? process.env['SUPABASE_URL'] ?? null,
-    supabaseKey: get('supabase_anon_key') ?? process.env['SUPABASE_ANON_KEY'] ?? null,
+    supabaseKey: get('supabase_anon_key') ?? publicKeyFromEnv(),
     email: get('supabase_email'),
     password: storedPassword ? cipher.decrypt(storedPassword) : null,
     lastSyncAt: get('last_cloud_sync_at'),
@@ -95,7 +105,7 @@ export function readCloudCredentials(
 
 export function getCloudSyncStatusDto(db: Database.Database): CloudSyncStatusDto {
   const creds = readCloudCredentials(db);
-  const configured = Boolean(creds.supabaseUrl && creds.supabaseKey);
+  const configured = isCloudReady(creds);
   return {
     configured,
     mode: configured ? 'supabase_live' : 'not_configured',

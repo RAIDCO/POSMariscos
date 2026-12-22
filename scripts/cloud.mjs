@@ -4,6 +4,7 @@
 //   npm run cloud:look    what is in the database now (read only)
 //   npm run cloud:check   which migrations are missing (changes nothing)
 //   npm run cloud:push    apply the missing migrations
+//   npm run cloud:test    who can read and write, checked with test accounts that are undone
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,6 +29,7 @@ const COMMANDS = {
   look: ['db', 'query', '--read-only', LOOK],
   check: ['db', 'push', '--dry-run'],
   push: ['db', 'push', '--yes'],
+  test: ['db', 'query', '--yes', '--file', 'supabase/checks/access.sql'],
 };
 
 function fail(message) {
@@ -63,7 +65,7 @@ function parseAddress(address) {
 }
 
 const command = COMMANDS[process.argv[2]];
-if (!command) fail('Usa: npm run cloud:look, cloud:check o cloud:push');
+if (!command) fail('Usa: npm run cloud:look, cloud:check, cloud:push o cloud:test');
 
 const { url, secrets } = parseAddress(readAddress());
 const hide = (text) => {
@@ -90,5 +92,6 @@ for (const stream of [child.stdout, child.stderr]) {
 child.on('error', (err) => fail(hide(err.message)));
 child.on('close', (code) => {
   console.log(hide(output).trim());
+  if (process.argv[2] === 'test') console.log(code === 0 ? 'Permisos y subida: todo bien.' : 'Algo falló.');
   process.exitCode = code ?? 1;
 });

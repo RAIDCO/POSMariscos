@@ -4,8 +4,9 @@ import type { SerialPortInfoDto } from '../../../application/hardware-types';
 import { Button } from '../ui/controls';
 import { Modal, ModalActions } from '../ui/Modal';
 
-/** Chips inside the usual USB-to-serial cables, by USB vendor number. */
+/** The scale's own USB port or the usual USB-to-serial cables, by USB vendor number. */
 const CABLE_MAKERS: Record<number, string> = {
+  0x0483: 'USB de Torrey PCR',
   0x0403: 'cable FTDI',
   0x1a86: 'cable CH340',
   0x067b: 'cable Prolific',

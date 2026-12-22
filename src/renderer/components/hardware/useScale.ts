@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyContainerTare,
+  createScaleFrameReader,
   createScaleStabilityTracker,
-  parseScaleFrameDetailed,
   type ScaleProtocol,
 } from '../../../domain/hardware';
 import { connectScaleAutomatically, type ScaleLink } from './detect-scale';
@@ -59,6 +59,7 @@ export function useScale(
   const [controller] = useState(() => new TorreySerialController());
   const [practice] = useState(() => new PracticeScalePort());
   const tracker = useRef(createScaleStabilityTracker(2, 2));
+  const reader = useRef(createScaleFrameReader());
   const lastFrameAt = useRef(0);
   const frameId = useRef(0);
   const settingsRef = useRef(settings);
@@ -68,6 +69,7 @@ export function useScale(
 
   const forget = useCallback(() => {
     tracker.current.reset();
+    reader.current.reset();
     setState('waiting');
     setGrossMilli(0);
     setStable(false);
@@ -76,7 +78,7 @@ export function useScale(
   const callbacks = useMemo(
     () => ({
       onFrame: (raw: string) => {
-        const parsed = parseScaleFrameDetailed(raw);
+        const parsed = reader.current.read(raw);
         frameId.current += 1;
         const entry = {
           id: frameId.current,

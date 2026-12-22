@@ -69,7 +69,7 @@ describe.concurrent('Connecting a scale without knowing its settings', () => {
     const scale = new PracticeScalePort();
     const { controller, heard, callbacks } = listen();
     expect(await connectScaleAutomatically(controller, scale, callbacks)).toEqual({
-      baudRate: 9600,
+      baudRate: 115200,
       protocol: 'TORREY_PCR',
     });
     scale.put(1.25);
@@ -102,7 +102,7 @@ describe.concurrent('Connecting a scale without knowing its settings', () => {
       callbacks,
     );
     expect(link?.baudRate).toBe(9600);
-    expect(heard.frames[0]).toBe('0.750 kg');
+    expect(heard.frames.at(-1)).toBe('0.750 kg');
     await controller.disconnect();
   });
 

@@ -41,7 +41,10 @@ npm.cmd run electron:start
 ## 4. Conectar y probar el equipo
 Todo está en **Ajustes, Equipo**. Usa la ventana de escritorio (`npm.cmd run electron:start`): la impresora y el cajón no funcionan desde el navegador.
 1. **Lector:** conéctalo por USB y pasa cualquier producto. El código aparece en la tarjeta.
-2. **Báscula:** préndela, conecta el cable (o el adaptador de serie a USB) y toca **Conectar báscula**. Si no aparece el peso, abre **¿No conecta?**.
+2. **Báscula (Torrey PCR Series):** usa un cable USB normal de punta cuadrada (tipo A a tipo B, el de las impresoras) en el puerto del costado. Préndela, espera a que marque cero y toca **Conectar báscula**.
+   - En Windows 10 y 11 no debería pedir driver. En versiones anteriores está en la página de la PCR en torrey.net.
+   - Si conecta pero no da peso, puede estar en modo de impresión: oprime `ON`, `TARA`, `+`, `M1`, `M2` y luego `2` para dejarla en «solo peso».
+   - Si se queda en rayitas (`-----`), quita todo del plato y oprime `CERO`, o apágala y préndela.
 3. **Impresora:** instálala en Windows, elígela, escoge el ancho del papel y toca **Imprimir prueba**.
 4. **Cajón:** va conectado a la impresora. Toca **Abrir cajón**.
 

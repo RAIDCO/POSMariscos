@@ -4,6 +4,7 @@ import type {
   SyncResultDto,
 } from '../../../application/types';
 import {
+  isCloudReady,
   readCloudCredentials,
   saveCloudCredentials,
   setLastSyncResult,
@@ -107,7 +108,7 @@ async function syncAllPending(
 ): Promise<SyncResultDto> {
   const creds = readCloudCredentials(ctx.db, ctx.cipher);
   // Without a cloud nothing is marked: everything waits, and goes up the day it is connected.
-  if (!creds.supabaseUrl || !creds.supabaseKey) return { syncedCount: 0, mode: 'not_configured' };
+  if (!isCloudReady(creds)) return { syncedCount: 0, mode: 'not_configured' };
 
   let syncedCount = 0;
   // What is pending now; changes that arrive while uploading wait for the next run.
@@ -201,12 +202,15 @@ export async function testCloudConnection(
   fetchFn: FetchLike = fetch,
 ): Promise<CloudConnectionTestResultDto> {
   const creds = readCloudCredentials(ctx.db, ctx.cipher);
-  if (!creds.supabaseUrl || !creds.supabaseKey) {
+  if (!isCloudReady(creds)) {
     return {
       ok: false,
       mode: 'not_configured',
       latencyMs: 0,
-      message: 'Todavía no hay nube conectada. Todo se guarda en esta computadora.',
+      message:
+        creds.supabaseUrl || creds.supabaseKey
+          ? 'Falta la dirección, la llave o la cuenta de la tienda. Todo sigue guardado en esta computadora.'
+          : 'Todavía no hay nube conectada. Todo se guarda en esta computadora.',
     };
   }
   const start = Date.now();

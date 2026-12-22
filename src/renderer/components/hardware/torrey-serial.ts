@@ -24,6 +24,7 @@ export interface SerialPortLike {
   readonly readable: ReadableStream<Uint8Array> | null;
   readonly writable: WritableStream<Uint8Array> | null;
   getInfo?(): SerialPortIds;
+  setSignals?(signals: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
 }
 
 interface NavigatorSerialLike {
@@ -84,6 +85,14 @@ export class TorreySerialController {
       parity: 'none',
       flowControl: 'none',
     });
+    if (session !== this.session) {
+      await port.close().catch(() => undefined);
+      return;
+    }
+    // A scale with its own USB port may stay quiet until the computer says it is listening.
+    await port
+      .setSignals?.({ dataTerminalReady: true, requestToSend: true })
+      .catch(() => undefined);
     if (session !== this.session) {
       await port.close().catch(() => undefined);
       return;

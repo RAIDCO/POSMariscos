@@ -2,57 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   compactOutbox,
   syncPendingOutboxWithCloud,
-  testCloudConnection,
 } from '../src/infrastructure/db/repos/cloud-sync-repo';
-import { maskSecretKey } from '../src/infrastructure/sync/cloud-credentials';
 import { startAutoSync } from '../src/main/auto-sync';
-import { createStore } from './helpers';
-
-const URL_A = 'https://tienda-a.supabase.co';
-const LEGACY_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.anonKey5678';
-
-interface SentRequest {
-  url: string;
-  headers: Record<string, string>;
-  body: { table_name: string; record_id: string; op: string; payload: Record<string, unknown> }[];
-}
-
-function connectedStore() {
-  const store = createStore();
-  const configure = (extra: Record<string, unknown> = {}) =>
-    store.service.configureCloudSync({
-      supabaseUrl: URL_A,
-      supabaseAnonKey: LEGACY_KEY,
-      workerId: store.worker.id,
-      pin: '1234',
-      ...extra,
-    });
-  const pendingOf = (recordId: string) =>
-    (
-      store.db
-        .prepare(`SELECT COUNT(DISTINCT record_id) AS c FROM sync_outbox WHERE record_id = ? AND status = 'pending'`)
-        .get(recordId) as { c: number }
-    ).c;
-  return { ...store, configure, pendingOf, pending: () => store.service.getHealthStatus().pendingOutboxCount };
-}
-
-/** Accepts everything and remembers what it was sent. */
-function recordingFetch(onSend?: () => void) {
-  const sent: SentRequest[] = [];
-  const fetchFn: typeof fetch = async (input, init) => {
-    sent.push({
-      url: String(input),
-      headers: (init?.headers ?? {}) as Record<string, string>,
-      body: init?.body ? (JSON.parse(String(init.body)) as SentRequest['body']) : [],
-    });
-    onSend?.();
-    return new Response(null, { status: 201 });
-  };
-  return { sent, fetchFn };
-}
+import { connectedStore, recordingFetch, URL_A } from './cloud-helpers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -236,71 +192,5 @@ describe('When it uploads', () => {
     compactOutbox(s.ctx);
     expect(s.pendingOf(product.id)).toBe(1);
     expect(s.pending()).toBe(before);
-  });
-});
-
-describe('Cloud account (INV-14: secrets stay out of the screens and the log)', () => {
-  it('signs in with the store account and uses that session, only signing in once', async () => {
-    const s = connectedStore();
-    s.configure({ supabaseAnonKey: 'sb_publishable_abc123456', email: 'caja@tienda.mx', password: 'clave' });
-    const calls: { url: string; headers: Record<string, string> }[] = [];
-    const cloud: typeof fetch = async (input, init) => {
-      const url = String(input);
-      calls.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
-      return url.includes('/auth/v1/token')
-        ? new Response(JSON.stringify({ access_token: 'jwt-de-caja', expires_in: 3600 }), { status: 200 })
-        : new Response('[]', { status: 200 });
-    };
-    expect((await testCloudConnection(s.ctx, cloud)).ok).toBe(true);
-    await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), cloud);
-    expect(calls.filter((c) => c.url.includes('/auth/'))).toHaveLength(1);
-    const data = calls.filter((c) => c.url.includes('/rest/'));
-    for (const call of data) {
-      expect(call.headers).toMatchObject({ apikey: 'sb_publishable_abc123456', Authorization: 'Bearer jwt-de-caja' });
-    }
-  });
-
-  it('explains a wrong password, a missing permission and missing tables in plain words', async () => {
-    const s = connectedStore();
-    s.configure({ email: 'otra@tienda.mx', password: 'mala' });
-    const answer = (status: number): typeof fetch => async (input) =>
-      String(input).includes('/auth/') && status !== 400
-        ? new Response(JSON.stringify({ access_token: 'x' }))
-        : new Response('{}', { status });
-    expect((await testCloudConnection(s.ctx, answer(400))).message).toContain('contraseña');
-    expect((await testCloudConnection(s.ctx, answer(403))).message).toContain('permiso');
-    expect((await testCloudConnection(s.ctx, answer(404))).message).toContain('cloud:push');
-  });
-
-  it('refuses secret keys, old and new format', () => {
-    const s = connectedStore();
-    const claims = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
-    for (const key of ['sb_secret_abcdef', `eyJhbGciOiJIUzI1NiJ9.${claims}.firma`]) {
-      expect(() => s.configure({ supabaseAnonKey: key })).toThrow('not allowed');
-    }
-    expect(s.service.getHealthStatus().cloudSync?.configured).toBe(false);
-  });
-
-  it('masks the key and never shows the password or writes it to the log', () => {
-    const s = connectedStore();
-    expect(maskSecretKey(LEGACY_KEY)).toBe('eyJh••••5678');
-    const status = s.configure({ supabaseUrl: `${URL_A}/`, email: 'caja@tienda.mx', password: 'clave-larga' });
-    expect(status).toMatchObject({ configured: true, supabaseUrl: URL_A, maskedApiKey: 'eyJh••••5678', email: 'caja@tienda.mx' });
-    const visible = JSON.stringify([status, s.service.listAuditLogs(), s.service.getHealthStatus()]);
-    expect(visible).not.toContain(LEGACY_KEY);
-    expect(visible).not.toContain('clave-larga');
-  });
-
-  it('protects the saved password with the cipher it was given', async () => {
-    const s = connectedStore();
-    const cipher = { encrypt: (p: string) => `enc:${p.split('').reverse().join('')}`, decrypt: () => null };
-    const { configureCloudSync } = await import('../src/infrastructure/db/repos/cloud-sync-repo');
-    configureCloudSync(
-      { ...s.ctx, cipher },
-      { supabaseUrl: URL_A, supabaseAnonKey: LEGACY_KEY, email: 'a@b.mx', password: 'abc', workerId: s.worker.id },
-      s.clock.nowIso(),
-    );
-    const row = s.db.prepare(`SELECT value FROM settings WHERE key = 'supabase_password'`).get();
-    expect(row).toEqual({ value: 'enc:cba' });
   });
 });

@@ -97,8 +97,11 @@ export function ScaleCard(): React.JSX.Element {
       {scale.mode === 'off' && (
         <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
           <li>Prende la báscula y espera a que marque cero.</li>
-          <li>Conecta su cable a la computadora. Si no es USB, usa un adaptador de serie a USB.</li>
-          <li>Toca Conectar báscula y elige el cable. Lo demás se averigua solo.</li>
+          <li>
+            Conecta el cable USB del costado de la báscula. Es de punta cuadrada, como el de las
+            impresoras.
+          </li>
+          <li>Toca Conectar báscula y elígela en la lista. Lo demás se averigua solo.</li>
         </ol>
       )}
 
@@ -147,11 +150,21 @@ export function ScaleCard(): React.JSX.Element {
           <>
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                Si el cable no aparece en la lista, falta instalar el programa (driver) del
-                adaptador.
+                Torrey PCR: si está configurada para imprimir, no le da el peso a la computadora.
+                Oprime ON, TARA, +, M1, M2 y luego 2 para dejarla en «solo peso».
+              </li>
+              <li>
+                Si no aparece en la lista, prueba otro cable USB: algunos solo cargan. En Windows 8
+                o anterior falta el driver que está en la página de Torrey.
+              </li>
+              <li>
+                Si la pantalla de la báscula se queda en rayitas, quita todo del plato y oprime
+                CERO.
               </li>
               <li>Cierra otros programas que usen la báscula.</li>
-              <li>En el manual busca «puerto serie» o «RS-232» y escribe aquí los mismos datos:</li>
+              <li>
+                Con otra marca, busca en su manual «puerto serie» y escribe aquí los mismos datos:
+              </li>
             </ul>
             <div className="flex flex-wrap items-end gap-3">
               <Field label="Velocidad (baudios)" className="w-40">

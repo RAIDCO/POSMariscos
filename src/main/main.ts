@@ -4,6 +4,7 @@ import type { SerialPortInfoDto } from '../application/hardware-types';
 import { createElectronPrinterDelegate } from '../infrastructure/hardware/electron-thermal-print';
 import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import { startAutoSync } from './auto-sync';
+import { loadPublicCloudEnv } from './dev-env';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
 
 let mainWindow: BrowserWindow | null = null;
@@ -128,6 +129,7 @@ void app.whenReady().then(() => {
     }
   });
 
+  if (!app.isPackaged) loadPublicCloudEnv(getAppRootDir());
   const { dbPath, backupDir } = resolveDefaultDbPaths(app.getPath('userData'));
   const runtime = createPosRuntime(dbPath, backupDir, createWindowsCipher());
   runtime.printer.attachOsDelegate(createElectronPrinterDelegate(() => mainWindow));

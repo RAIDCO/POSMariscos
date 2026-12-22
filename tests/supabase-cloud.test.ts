@@ -41,7 +41,8 @@ async function asUser<T>(userId: string | null, run: () => Promise<T>): Promise<
 
 /** Does what Supabase's data API does with the upload: one upsert for the whole request. */
 function postgresFetch(userId: string | null): typeof fetch {
-  return async (_input, init) => {
+  return async (input, init) => {
+    if (String(input).includes('/auth/v1/token')) return Response.json({ access_token: 'jwt' });
     try {
       await asUser(userId, () =>
         pg.query(
@@ -88,6 +89,8 @@ describe('Supabase migrations on a real Postgres', () => {
     s.service.configureCloudSync({
       supabaseUrl: 'https://x.supabase.co',
       supabaseAnonKey: 'sb_publishable_x',
+      email: 'caja@tienda.mx',
+      password: 'clave',
       workerId: s.worker.id,
       pin: '1234',
     });
@@ -129,7 +132,8 @@ describe('Supabase migrations on a real Postgres', () => {
     for (const intruder of [STRANGER, null]) {
       const s = createStore();
       s.service.configureCloudSync({
-        supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'sb_publishable_x', workerId: s.worker.id, pin: '1234',
+        supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'sb_publishable_x',
+        email: 'caja@tienda.mx', password: 'clave', workerId: s.worker.id, pin: '1234',
       });
       const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), postgresFetch(intruder));
       expect(res.error).toContain('no tiene permiso');

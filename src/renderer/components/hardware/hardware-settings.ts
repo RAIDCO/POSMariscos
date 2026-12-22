@@ -16,7 +16,7 @@ export interface HardwareSettings {
 
 const DEFAULTS: HardwareSettings = {
   scaleProtocol: 'TORREY_PCR',
-  scaleBaudRate: 9600,
+  scaleBaudRate: 115200,
   scalePort: null,
   scannerEnabled: true,
   scannerBeep: true,

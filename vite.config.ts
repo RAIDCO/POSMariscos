@@ -9,6 +9,7 @@ import {
   type PosRuntime,
 } from './src/main/dispatcher';
 import { startAutoSync } from './src/main/auto-sync';
+import { loadPublicCloudEnv } from './src/main/dev-env';
 
 function posSqliteDevPlugin(): Plugin {
   let runtime: PosRuntime | null = null;
@@ -25,6 +26,7 @@ function posSqliteDevPlugin(): Plugin {
           }
 
           if (!runtime) {
+            loadPublicCloudEnv(process.cwd());
             const { dbPath, backupDir } = resolveDefaultDbPaths(process.cwd());
             runtime = createPosRuntime(dbPath, backupDir);
             startAutoSync(runtime);

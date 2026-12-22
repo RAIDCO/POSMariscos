@@ -62,7 +62,7 @@
 
 ## 2026-12-22 — ADR-12: Cada aparato se conecta y se prueba en Ajustes, Equipo
 - **Contexto:** El equipo se comprará después y se probará primero en una laptop.
-- **Decisión:** La báscula prueba sola las velocidades y formatos comunes, y hay báscula de práctica y lecturas simuladas que siguen el mismo camino que las de verdad. El protocolo Torrey de ADR-10 (comando `P`, 9600) no se ha podido confirmar con un manual ni con un aparato: por eso la detección es automática y se muestra lo que manda la báscula.
+- **Decisión:** La báscula prueba sola las velocidades y formatos comunes, y hay báscula de práctica y lecturas simuladas que siguen el mismo camino que las de verdad. La báscula de la tienda es una **Torrey PCR Series** (PCR-20 o PCR-40) con puerto USB tipo B. Su manual (código 13100938, página 18) confirma el comando `P` y recomienda 115200 bps, no los 9600 de ADR-10. Antes del peso puede mandar una línea de estado (`NEG.`, `OVER LOAD`, `OUT OF RANGE`), y ese peso no se vende. Falta probarlo con la báscula conectada.
 
 ## 2026-12-22 — ADR-13: Migraciones SQL con la herramienta de Supabase, sin Prisma
 - **Contexto:** Hay que crear y cambiar tablas en la nube sin copiar SQL a mano.

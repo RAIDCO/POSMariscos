@@ -4,8 +4,8 @@ import type { SerialOpenOptions, SerialPortLike } from './torrey-serial';
 const SETTLE_MS = 700;
 
 /**
- * A pretend Torrey on a pretend cable. It answers "P" at 9600 like the real one should, in split
- * chunks, so practising goes through the same code that will read the real scale.
+ * A pretend Torrey PCR. It answers "P" with the lines its manual describes, in split chunks, so
+ * practising goes through the same code that will read the real scale.
  */
 export class PracticeScalePort implements SerialPortLike {
   readable: ReadableStream<Uint8Array> | null = null;
@@ -30,7 +30,7 @@ export class PracticeScalePort implements SerialPortLike {
     });
     this.writable = new WritableStream<Uint8Array>({
       write: (bytes) => {
-        if (options.baudRate === 9600 && bytes.includes(0x50)) this.answer();
+        if (options.baudRate === 115200 && bytes.includes(0x50)) this.answer();
       },
     });
     return Promise.resolve();
@@ -54,8 +54,8 @@ export class PracticeScalePort implements SerialPortLike {
     const kg = this.currentKg();
     const text =
       this.targetKg > 40
-        ? '------\r\n'
-        : `${kg < -0.0005 ? '-' : ' '}${Math.abs(kg).toFixed(3).padStart(7)} kg\r\n`;
+        ? 'OVER LOAD\r'
+        : `${kg < -0.0005 ? 'NEG.\r-' : ' '}${Math.abs(kg).toFixed(3).padStart(7)} kg \r`;
     const bytes = new TextEncoder().encode(text);
     this.output?.enqueue(bytes.slice(0, 5));
     this.output?.enqueue(bytes.slice(5));
