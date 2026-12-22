@@ -71,7 +71,7 @@ export function ProductTile({
           </span>
           <span className="mt-auto pt-1 whitespace-nowrap">
             <span
-              className={`numerals text-[34px] font-extrabold ${outOfStock ? 'text-ink-faint' : 'text-cobalt'}`}
+              className={`numerals text-[34px] font-extrabold ${outOfStock ? 'text-ink-faint' : priceList === 'wholesale' ? 'text-mango' : 'text-cobalt'}`}
             >
               {formatMxn(price)}
             </span>

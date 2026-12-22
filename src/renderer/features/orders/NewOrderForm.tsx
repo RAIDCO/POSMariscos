@@ -5,8 +5,9 @@ import { parseQtyToMilli } from '../../../domain/format';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
 import { ProductPicker } from '../../components/products/ProductPicker';
-import { Button, Field, IconButton } from '../../components/ui/controls';
+import { Button, ChoiceChip, Field, IconButton } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
+import { formatCalendarDate } from '../../format-time';
 
 interface NewOrderFormProps {
   customers: CustomerDto[];
@@ -17,8 +18,10 @@ interface NewOrderFormProps {
   onNotify: Notify;
 }
 
-function localToday(): string {
+/** The date some days from today, as the calendar on the wall says it. */
+function localDay(daysAhead = 0): string {
   const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -31,7 +34,7 @@ export function NewOrderForm({
   onNotify,
 }: NewOrderFormProps): React.JSX.Element {
   const [customerId, setCustomerId] = useState<string>('');
-  const [dueAt, setDueAt] = useState<string>(localToday());
+  const [dueAt, setDueAt] = useState<string>(localDay());
   const [note, setNote] = useState<string>('');
   const [items, setItems] = useState<{ productId: string; qtyInput: string }[]>([
     { productId: '', qtyInput: '' },
@@ -99,7 +102,7 @@ export function NewOrderForm({
               ))}
             </select>
           </Field>
-          <Field label="Se entrega el">
+          <Field label="Se entrega el" hint={formatCalendarDate(dueAt)}>
             <input
               type="date"
               required
@@ -108,6 +111,15 @@ export function NewOrderForm({
               className="field-control"
             />
           </Field>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Días próximos">
+          {[0, 1, 2, 3, 4]
+            .map((n) => localDay(n))
+            .map((day, i) => (
+              <ChoiceChip key={day} selected={dueAt === day} onClick={() => setDueAt(day)}>
+                {i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : formatCalendarDate(day)}
+              </ChoiceChip>
+            ))}
         </div>
 
         <fieldset className="rounded-xl border border-line p-4">

@@ -136,7 +136,7 @@ export function PrinterCards({
         ) : (
           <p className="text-sm text-ink">
             Estás viendo el programa en el navegador. La impresora se elige y se prueba en el
-            programa instalado (npm run electron:start).
+            programa instalado.
           </p>
         )}
 

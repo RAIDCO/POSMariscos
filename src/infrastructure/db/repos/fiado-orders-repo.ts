@@ -82,8 +82,14 @@ export function getCustomerLedger(ctx: DbContext, customerId: string): FiadoLedg
     created_at: string;
   }[];
 
+  const itemsOf = ctx.db.prepare(
+    `SELECT p.name AS productName, si.qty_milli AS qtyMilli, p.base_unit AS baseUnit
+     FROM sale_items si JOIN products p ON p.id = si.product_id
+     WHERE si.sale_id = ? ORDER BY si.rowid ASC`,
+  );
   return rows.map((r) => ({
     id: r.id,
+    items: r.sale_id ? (itemsOf.all(r.sale_id) as FiadoLedgerEntryDto['items']) : [],
     customerId: r.customer_id,
     saleId: r.sale_id,
     kind: r.kind,

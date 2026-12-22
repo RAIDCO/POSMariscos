@@ -88,6 +88,8 @@ export interface FiadoLedgerEntryDto {
   amountCents: Cents;
   method: 'cash' | 'transfer' | 'card' | null;
   createdAt: string;
+  /** What was taken, when the entry comes from a sale. */
+  items: { productName: string; qtyMilli: Milli; baseUnit: BaseUnit }[];
 }
 
 export interface CartItemDto {

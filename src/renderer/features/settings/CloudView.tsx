@@ -21,7 +21,7 @@ export function CloudView({
 }): React.JSX.Element {
   const cloud = health.cloudSync;
   const configured = Boolean(cloud?.configured);
-  const [editing, setEditing] = useState(!configured);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<Task | null>(null);
 
   const run = async (task: Task, action: () => Promise<void>) => {
@@ -50,6 +50,29 @@ export function CloudView({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      <Panel className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
+        <div>
+          <h2 className="text-lg font-extrabold text-ink">Copia en esta computadora</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            {health.lastBackupAt
+              ? `La última se hizo ${formatWhen(health.lastBackupAt)}.`
+              : 'Todavía no se ha hecho ninguna.'}
+          </p>
+        </div>
+        <Button
+          disabled={busy !== null}
+          onClick={() =>
+            void run('backup', async () => {
+              const { backupPath } = await posClient.createBackup();
+              await onRefresh();
+              onNotify(`Respaldo guardado en ${backupPath}`);
+            })
+          }
+        >
+          {busy === 'backup' ? 'Respaldando…' : 'Hacer una copia'}
+        </Button>
+      </Panel>
+
       <Panel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -100,36 +123,15 @@ export function CloudView({
         ) : (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-sm text-ink-muted">
             <span className="min-w-0 break-all">
-              {cloud?.supabaseUrl}, {cloud?.email ?? 'sin cuenta'}
+              {configured
+                ? `${cloud?.supabaseUrl}, ${cloud?.email}`
+                : 'Sin nube por ahora. Todo se guarda en esta computadora.'}
             </span>
-            <Button size="sm" onClick={() => setEditing(true)}>
-              Cambiar datos
+            <Button onClick={() => setEditing(true)}>
+              {configured ? 'Cambiar datos' : 'Conectar la nube'}
             </Button>
           </div>
         )}
-      </Panel>
-
-      <Panel className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
-        <div>
-          <h2 className="text-lg font-extrabold text-ink">Copia en esta computadora</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            {health.lastBackupAt
-              ? `La última se hizo ${formatWhen(health.lastBackupAt)}.`
-              : 'Todavía no se ha hecho ninguna.'}
-          </p>
-        </div>
-        <Button
-          disabled={busy !== null}
-          onClick={() =>
-            void run('backup', async () => {
-              const { backupPath } = await posClient.createBackup();
-              await onRefresh();
-              onNotify(`Respaldo guardado en ${backupPath}`);
-            })
-          }
-        >
-          {busy === 'backup' ? 'Respaldando…' : 'Hacer una copia'}
-        </Button>
       </Panel>
     </div>
   );

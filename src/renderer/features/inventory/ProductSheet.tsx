@@ -95,7 +95,7 @@ export function ProductSheet({
     >
       <div className="grid grid-cols-3 gap-2">
         <Button variant="primary" onClick={onRestock}>
-          Entró más
+          Registrar compra
         </Button>
         <Button onClick={onTakeOut} disabled={product.stockMilli <= 0}>
           Casa o merma

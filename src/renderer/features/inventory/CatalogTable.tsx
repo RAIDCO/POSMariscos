@@ -84,7 +84,9 @@ export function CatalogTable({
                   </button>
                 </td>
                 <td className="num font-bold">
-                  {p.stockMilli > 0 ? formatQty(p.stockMilli, p.baseUnit) : 'Se acabó'}
+                  <span className={p.isLowStockAlert ? 'text-mango' : ''}>
+                    {p.stockMilli > 0 ? formatQty(p.stockMilli, p.baseUnit) : 'Se acabó'}
+                  </span>
                 </td>
                 <td className="whitespace-nowrap text-ink-muted">{p.fridgeName ?? ''}</td>
                 <td className="num numerals text-xl font-bold text-cobalt">

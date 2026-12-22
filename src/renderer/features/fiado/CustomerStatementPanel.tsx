@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { CustomerDto, FiadoLedgerEntryDto, WorkerDto } from '../../../application/types';
-import { formatMxn, parsePesosToCents } from '../../../domain/format';
+import { formatMxn, formatQty, parsePesosToCents } from '../../../domain/format';
 import { posClient } from '../../api';
 import { Button, Field, PinInput, SegmentedControl } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
@@ -90,7 +90,9 @@ export function CustomerStatementPanel({
             </Button>
           </div>
           <div className="text-right">
-            <div className="text-sm font-bold text-ink-muted">{owes ? 'Debe' : customer.fiadoBalanceCents < 0 ? 'Tiene a favor' : 'Saldo'}</div>
+            <div className="text-sm font-bold text-ink-muted">
+              {owes ? 'Debe' : customer.fiadoBalanceCents < 0 ? 'Tiene a favor' : 'Saldo'}
+            </div>
             <div
               className={`numerals text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}
             >
@@ -125,7 +127,6 @@ export function CustomerStatementPanel({
             ]}
           />
           <Button
-            variant="ghost"
             disabled={!owes}
             onClick={() => setPayAmount((customer.fiadoBalanceCents / 100).toFixed(2))}
           >
@@ -205,7 +206,16 @@ export function CustomerStatementPanel({
                     <td className="whitespace-nowrap text-ink-muted">
                       {formatDateTime(entry.createdAt)}
                     </td>
-                    <td className="font-bold text-ink">{KIND_LABEL[entry.kind]}</td>
+                    <td className="text-ink">
+                      <span className="font-bold">{KIND_LABEL[entry.kind]}</span>
+                      {entry.kind === 'charge' && entry.items.length > 0 && (
+                        <span className="block text-[13px] text-ink-muted">
+                          {entry.items
+                            .map((i) => `${i.productName} ${formatQty(i.qtyMilli, i.baseUnit)}`)
+                            .join(', ')}
+                        </span>
+                      )}
+                    </td>
                     <td className="text-ink-muted">
                       {entry.method === 'cash'
                         ? 'Efectivo'

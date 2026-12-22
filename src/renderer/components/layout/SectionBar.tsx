@@ -1,4 +1,5 @@
 import React from 'react';
+import { ScrollStrip } from '../ui/ScrollStrip';
 
 export interface SectionTab<T extends string> {
   id: T;
@@ -21,7 +22,7 @@ export function SectionBar<T extends string>({
 }): React.JSX.Element {
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-3 pt-2 sm:px-6 lg:min-h-16 lg:flex-nowrap lg:pt-0">
-      <div role="tablist" className="scroll-strip flex min-w-0 flex-1 gap-1 self-end">
+      <ScrollStrip role="tablist" arrowClass="bg-surface" className="gap-1">
         {tabs.map((tab) => {
           const isActive = tab.id === active;
           return (
@@ -44,9 +45,11 @@ export function SectionBar<T extends string>({
             </button>
           );
         })}
-      </div>
+      </ScrollStrip>
       {children && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2 lg:pb-0">{children}</div>
+        <div className="flex w-full flex-wrap items-center gap-2 pb-2 lg:w-auto lg:shrink-0 lg:pb-0">
+          {children}
+        </div>
       )}
     </header>
   );

@@ -81,6 +81,7 @@ function Person({
   onRemove: () => Promise<void>;
 }): React.JSX.Element {
   const [name, setName] = useState(worker.name);
+  const [asking, setAsking] = useState(false);
   const changed = name.trim() !== '' && name.trim() !== worker.name;
   return (
     <li className="border-b border-line py-2">
@@ -97,14 +98,23 @@ function Person({
           value={name}
           maxLength={40}
           onChange={(e) => setName(e.target.value)}
-          className="field-control min-w-0 flex-1 border-transparent font-bold"
+          className="field-control min-w-0 flex-1 font-bold"
         />
         {changed ? (
           <Button type="submit" variant="primary">
             Guardar
           </Button>
+        ) : asking ? (
+          <>
+            <Button variant="danger" onClick={() => void onRemove()}>
+              Sí, quitar
+            </Button>
+            <Button variant="ghost" onClick={() => setAsking(false)}>
+              No
+            </Button>
+          </>
         ) : (
-          <Button variant="ghost" onClick={() => void onRemove()}>
+          <Button variant="ghost" onClick={() => setAsking(true)}>
             Quitar
           </Button>
         )}

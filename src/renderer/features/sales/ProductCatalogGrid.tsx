@@ -5,6 +5,7 @@ import { resolveProductIcon } from '../../../domain/product-icons';
 import { ProductArt } from '../../components/art/ProductArt';
 import { ScaleChip } from '../../components/hardware/ScaleReadout';
 import { Button, EmptyState } from '../../components/ui/controls';
+import { ScrollStrip } from '../../components/ui/ScrollStrip';
 import { ProductTile } from './ProductTile';
 
 export const FAVORITES = 'FAVORITES';
@@ -79,7 +80,7 @@ export function ProductCatalogGrid(props: ProductCatalogGridProps): React.JSX.El
           )}
         </div>
 
-        <div className="scroll-strip -mx-1 flex gap-1.5 px-1" role="group" aria-label="Categorías">
+        <ScrollStrip arrowClass="bg-hielo" className="gap-1.5" role="group" aria-label="Categorías">
           {props.hasFavorites && (
             <CategoryChip
               active={!searching && selectedCategoryId === FAVORITES}
@@ -107,7 +108,7 @@ export function ProductCatalogGrid(props: ProductCatalogGridProps): React.JSX.El
               {cat.name}
             </CategoryChip>
           ))}
-        </div>
+        </ScrollStrip>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 sm:px-5">
@@ -158,7 +159,7 @@ function CategoryChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold transition-colors ${
+      className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold transition-colors ${
         active
           ? 'border-cobalt bg-surface text-cobalt'
           : 'border-transparent bg-surface text-ink-muted hover:border-line-strong hover:text-ink'

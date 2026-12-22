@@ -80,6 +80,8 @@ describe('POS Upgrades & Regression Guards', () => {
     });
 
     expect(voidedSale.status).toBe('voided');
+    const charge = service.getCustomerLedger(restaurant.id).find((e) => e.kind === 'charge');
+    expect(charge?.items).toEqual([{ productName: shrimp.name, qtyMilli: 2000, baseUnit: 'kg' }]);
     expect(reloaded.customerId).toBe(restaurant.id);
     expect(reloaded.priceList).toBe('wholesale');
     expect(reloaded.items).toHaveLength(1);

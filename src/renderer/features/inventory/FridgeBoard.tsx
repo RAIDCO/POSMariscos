@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { GripVertical, PencilLine, Plus } from 'lucide-react';
+import { PencilLine, Plus } from 'lucide-react';
 import type { FridgeDto } from '../../../application/store-types';
 import type { ProductDto } from '../../../application/types';
 import { formatQty } from '../../../domain/format';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
 import { ProductPicture } from '../../components/products/ProductPicture';
-import { IconButton } from '../../components/ui/controls';
+import { Button, IconButton } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { FridgeModal } from './FridgeModal';
 
@@ -27,9 +27,13 @@ export function FridgeBoard({
   onNotify: Notify;
 }): React.JSX.Element {
   const [editing, setEditing] = useState<FridgeDto | 'new' | null>(null);
+  /** Chosen with "Mover"; the next fridge that is tapped takes it. */
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const moving = products.find((p) => p.id === movingId) ?? null;
   const loose = products.filter((p) => !p.fridgeId);
 
   const move = async (productId: string, fridge: FridgeDto | null) => {
+    setMovingId(null);
     const product = products.find((p) => p.id === productId);
     if (!product || product.fridgeId === (fridge?.id ?? null)) return;
     try {
@@ -45,9 +49,18 @@ export function FridgeBoard({
 
   return (
     <>
-      <p className="mb-4 text-sm text-ink-muted">
-        Arrastra un producto para cambiarlo de refri, o tócalo para ver sus datos.
-      </p>
+      {moving ? (
+        <div className="mb-4 flex min-h-[52px] flex-wrap items-center justify-between gap-2 rounded-xl bg-cobalt-wash px-4 py-1 font-bold text-cobalt">
+          ¿A qué refri va {moving.name}?
+          <Button size="sm" onClick={() => setMovingId(null)}>
+            Dejarlo donde está
+          </Button>
+        </div>
+      ) : (
+        <p className="mb-4 flex min-h-[52px] items-center text-sm text-ink-muted">
+          Toca un producto para ver sus datos. Para cambiarlo de refri, toca Mover o arrástralo.
+        </p>
+      )}
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         <div className="grid w-full flex-1 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start gap-4">
           {fridges.map((fridge) => (
@@ -55,6 +68,8 @@ export function FridgeBoard({
               key={fridge.id}
               name={fridge.name}
               products={products.filter((p) => p.fridgeId === fridge.id)}
+              moving={moving}
+              onMove={setMovingId}
               onEdit={() => setEditing(fridge)}
               onDropProduct={(id) => void move(id, fridge)}
               onOpenProduct={onOpenProduct}
@@ -69,11 +84,13 @@ export function FridgeBoard({
             Otro refri
           </button>
         </div>
-        {loose.length > 0 && (
+        {(loose.length > 0 || moving) && (
           <div className="w-full shrink-0 lg:w-72">
             <Fridge
               name="Sin refri"
               products={loose}
+              moving={moving}
+              onMove={setMovingId}
               onDropProduct={(id) => void move(id, null)}
               onOpenProduct={onOpenProduct}
             />
@@ -100,12 +117,16 @@ export function FridgeBoard({
 function Fridge({
   name,
   products,
+  moving,
+  onMove,
   onEdit,
   onDropProduct,
   onOpenProduct,
 }: {
   name: string;
   products: ProductDto[];
+  moving: ProductDto | null;
+  onMove: (productId: string) => void;
   /** Missing for "Sin refri", which is not a real fridge. */
   onEdit?: (() => void) | undefined;
   onDropProduct: (productId: string) => void;
@@ -155,9 +176,19 @@ function Fridge({
         )}
       </header>
 
+      {moving && !products.includes(moving) && (
+        <div className="p-2">
+          <Button variant="primary" className="w-full" onClick={() => onDropProduct(moving.id)}>
+            {real ? 'Poner aquí' : 'Dejar sin refri'}
+          </Button>
+        </div>
+      )}
       <ul className={real ? 'min-h-36' : ''}>
         {products.map((p) => (
-          <li key={p.id} className="border-b border-line last:border-b-0">
+          <li
+            key={p.id}
+            className={`flex items-center border-b border-line last:border-b-0 ${p === moving ? 'bg-cobalt-wash' : ''}`}
+          >
             <button
               type="button"
               draggable
@@ -166,7 +197,7 @@ function Fridge({
                 e.dataTransfer.effectAllowed = 'move';
               }}
               onClick={() => onOpenProduct(p.id)}
-              className="group flex w-full cursor-grab items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-hielo active:cursor-grabbing"
+              className="flex min-w-0 flex-1 cursor-grab items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-hielo active:cursor-grabbing"
             >
               <ProductPicture product={p} size="sm" />
               <span className="min-w-0 flex-1">
@@ -177,14 +208,22 @@ function Fridge({
                   {p.stockMilli > 0 ? formatQty(p.stockMilli, p.baseUnit) : 'Se acabó'}
                 </span>
               </span>
-              <GripVertical className="h-4 w-4 shrink-0 text-line-strong group-hover:text-ink-muted" />
             </button>
+            {!moving && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mr-1.5 min-h-[44px]"
+                aria-label={`Mover ${p.name}`}
+                onClick={() => onMove(p.id)}
+              >
+                Mover
+              </Button>
+            )}
           </li>
         ))}
         {products.length === 0 && (
-          <li className="px-4 py-10 text-center text-sm text-ink-muted">
-            Vacío. Arrastra aquí un producto.
-          </li>
+          <li className="px-4 py-10 text-center text-sm text-ink-muted">Vacío</li>
         )}
       </ul>
     </section>

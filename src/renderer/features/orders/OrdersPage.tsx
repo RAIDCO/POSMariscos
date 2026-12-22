@@ -54,6 +54,14 @@ export function OrdersPage({
     }
   };
 
+  const closeOrder = async (order: OrderDto, status: 'completed' | 'cancelled', done: string) => {
+    if (!(await run(() => posClient.updateOrderStatus(order.id, status)))) return;
+    onNotify(done, 'success', {
+      label: 'Deshacer',
+      run: () => void run(() => posClient.updateOrderStatus(order.id, 'pending')),
+    });
+  };
+
   const handleLoadToCart = async (order: OrderDto) => {
     if (!activeCart) return;
     if (activeCart.items.length > 0) {
@@ -150,30 +158,20 @@ export function OrdersPage({
           </Button>
         )}
         {isPending && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <Button variant="primary" onClick={() => void handleLoadToCart(order)}>
               Cobrar con {activeCart?.workerName ?? 'caja'}
             </Button>
             <IconButton
               label="Marcar entregado sin cobrar aquí"
-              onClick={() =>
-                void run(
-                  () => posClient.updateOrderStatus(order.id, 'completed'),
-                  'Pedido marcado como entregado',
-                )
-              }
+              onClick={() => void closeOrder(order, 'completed', 'Pedido marcado como entregado')}
             >
               <Check className="h-4 w-4" />
             </IconButton>
             <IconButton
               label="Cancelar pedido"
               tone="danger"
-              onClick={() =>
-                void run(
-                  () => posClient.updateOrderStatus(order.id, 'cancelled'),
-                  'Pedido cancelado',
-                )
-              }
+              onClick={() => void closeOrder(order, 'cancelled', 'Pedido cancelado')}
             >
               <X className="h-4 w-4" />
             </IconButton>

@@ -126,7 +126,7 @@ export function PurchaseForm({
       onSubmit={(e) => void save(e)}
       className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-5 sm:p-6"
     >
-      <h2 className="text-xl font-extrabold text-ink">¿Qué llegó?</h2>
+      <h2 className="text-xl font-extrabold text-ink">Registrar compra</h2>
 
       {lines.length > 0 && (
         <ul className="mt-4 rounded-xl bg-hielo px-3">
@@ -231,9 +231,9 @@ export function PurchaseForm({
               </Field>
             </div>
 
-            <Button variant="quiet" disabled={!current} onClick={addLine}>
+            <Button disabled={!current} onClick={addLine} className="w-full">
               <Plus className="h-4 w-4" />
-              Llegó otro producto
+              Agregar y anotar otro producto
             </Button>
           </>
         )}

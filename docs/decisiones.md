@@ -67,3 +67,13 @@
 ## 2026-12-22 — ADR-13: Migraciones SQL con la herramienta de Supabase, sin Prisma
 - **Contexto:** Hay que crear y cambiar tablas en la nube sin copiar SQL a mano.
 - **Decisión:** Los cambios viven en `supabase/migrations/` y se aplican con `npm run cloud:push`. No se usa Prisma porque los permisos por fila y las vistas se escriben en SQL. La app entra con la llave pública y la cuenta de la tienda; sin cuenta no se lee nada. Reemplaza el cliente de ADR-08 y `SUPABASE-SCHEMA.sql`, cuya regla de acceso dejaba la tabla abierta a cualquiera.
+
+## 2026-12-22 — ADR-14: Resultado de la auditoría con Gemini Neon
+- **Contexto:** Gemini Neon revisó el código y las pantallas. Cada punto se comprobó en el código antes de cambiar algo.
+- **Decisión:**
+  1. **Nube:** la cuenta de la tienda se elige con `npm run cloud:account`; registrarse ya no basta. Sin cuenta y contraseña no cuenta como conectada. Al cambiar de proyecto sube toda la historia.
+  2. **Caja:** no se abre con $0 sin decirlo y pide confirmar al cerrar. Se puede vender con la caja cerrada, pero el cobro avisa que esa venta no saldrá en ningún corte. No se suma al corte siguiente, porque quien abre ya contó ese dinero.
+  3. **Quitar se deshace** en vez de preguntar cada vez (cuenta y pedidos). Lo que no se puede deshacer pide confirmación.
+  4. **Casa sin PIN** se queda como dice SPEC.md; solo un conteo puede sumar existencias.
+  5. **Ventana:** la política de contenido va dentro de la página compilada, porque los encabezados no llegan a archivos locales.
+- **No se hizo:** esconder la báscula y el lector de práctica (hacen falta para probar antes de comprar) ni quitar el contorno de los refris.
