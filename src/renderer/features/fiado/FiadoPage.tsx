@@ -44,7 +44,7 @@ export function FiadoPage({
     onSelectSubTab('customer');
   };
 
-  const totalOwed = customers.reduce((sum, c) => sum + c.fiadoBalanceCents, 0);
+  const totalOwed = customers.reduce((sum, c) => sum + Math.max(0, c.fiadoBalanceCents), 0);
   const selectedCustomer =
     customers.find((c) => c.id === selectedCustomerId) ?? customers[0] ?? null;
   const selectedId = selectedCustomer?.id ?? null;

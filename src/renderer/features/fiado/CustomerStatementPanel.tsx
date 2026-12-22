@@ -90,11 +90,11 @@ export function CustomerStatementPanel({
             </Button>
           </div>
           <div className="text-right">
-            <div className="text-sm font-bold text-ink-muted">{owes ? 'Debe' : 'Saldo'}</div>
+            <div className="text-sm font-bold text-ink-muted">{owes ? 'Debe' : customer.fiadoBalanceCents < 0 ? 'Tiene a favor' : 'Saldo'}</div>
             <div
               className={`numerals text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}
             >
-              {formatMxn(customer.fiadoBalanceCents)}
+              {formatMxn(Math.abs(customer.fiadoBalanceCents))}
             </div>
           </div>
         </div>

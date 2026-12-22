@@ -263,8 +263,13 @@ export function loadOrderIntoCart(
     if (order.customerId) {
       setCartCustomer(ctx, cartId, order.customerId, nowIso);
     }
-    for (const item of order.items) {
-      upsertCartItem(ctx, cartId, item.productId, null, item.qtyMilli, nowIso);
+    // The cart keeps one line per product, so a product written twice in the order is added up.
+    const totals = new Map<string, Milli>();
+    for (const { productId, qtyMilli } of order.items) {
+      totals.set(productId, (totals.get(productId) ?? 0) + qtyMilli);
+    }
+    for (const [productId, qtyMilli] of totals) {
+      upsertCartItem(ctx, cartId, productId, null, qtyMilli, nowIso);
     }
     updateOrderStatus(ctx, orderId, 'completed', nowIso);
   });

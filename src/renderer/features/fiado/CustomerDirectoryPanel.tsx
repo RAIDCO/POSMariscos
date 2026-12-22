@@ -66,7 +66,9 @@ export function CustomerDirectoryPanel({
                   </span>
                 ) : (
                   <span className="shrink-0 text-[13px] font-bold text-ink-faint">
-                    Al corriente
+                    {c.fiadoBalanceCents < 0
+                      ? `${formatMxn(-c.fiadoBalanceCents)} a favor`
+                      : 'Al corriente'}
                   </span>
                 )}
               </button>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Undo2, X } from 'lucide-react';
 import type { CartDto, CustomerDto, OrderDto, ProductDto } from '../../../application/types';
 import { formatQty } from '../../../domain/format';
 import { posClient } from '../../api';
@@ -135,6 +135,20 @@ export function OrdersPage({
           </p>
           {order.note && <p className="mt-1 text-sm text-ink-muted">{order.note}</p>}
         </div>
+        {!isPending && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              void run(
+                () => posClient.updateOrderStatus(order.id, 'pending'),
+                'El pedido volvió a Por entregar',
+              )
+            }
+          >
+            <Undo2 className="h-4 w-4" /> Volver a por entregar
+          </Button>
+        )}
         {isPending && (
           <div className="flex items-center gap-1">
             <Button variant="primary" onClick={() => void handleLoadToCart(order)}>
