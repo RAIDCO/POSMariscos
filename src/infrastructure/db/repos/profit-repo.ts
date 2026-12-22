@@ -69,8 +69,8 @@ export function getProfitReport(ctx: DbContext, range?: DateRangeInput): ProfitR
        FROM workers w
        LEFT JOIN sales s ON s.worker_id = w.id AND s.status = 'completed'
          AND s.created_at >= ? AND s.created_at < ?
-       WHERE w.active = 1
        GROUP BY w.id, w.name
+       HAVING w.active = 1 OR COUNT(s.id) > 0
        ORDER BY totalCents DESC`,
     )
     .all(...period) as {

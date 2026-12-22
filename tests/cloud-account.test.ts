@@ -71,6 +71,23 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
     expect(status()?.configured).toBe(false);
   });
 
+  it('asks for the password again when this computer cannot read it, instead of uploading as nobody', async () => {
+    const s = connectedStore();
+    s.configure();
+    const ctx = { ...s.ctx, cipher: { encrypt: (p: string) => p, decrypt: () => null } };
+    const cloud = vi.fn<typeof fetch>();
+    expect((await testCloudConnection(ctx, cloud)).message).toContain('Escríbela otra vez');
+    expect(cloud).not.toHaveBeenCalled();
+  });
+
+  it('leaves no login behind when it is disconnected', () => {
+    const s = connectedStore();
+    s.configure();
+    expect(s.configure({ supabaseUrl: null }).configured).toBe(false);
+    const left = s.db.prepare(`SELECT value FROM settings WHERE key IN ('supabase_password', 'supabase_email')`);
+    expect(left.all()).toEqual([{ value: '' }, { value: '' }]);
+  });
+
   it('refuses secret keys, old and new format', () => {
     const s = connectedStore();
     const claims = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');

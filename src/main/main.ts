@@ -6,6 +6,7 @@ import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import { startAutoSync } from './auto-sync';
 import { loadPublicCloudEnv } from './dev-env';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
+import { applyDevPolicy, assertOwnWindow, lockNavigation } from './window-security';
 
 let mainWindow: BrowserWindow | null = null;
 let pendingSerialCallback: ((portId: string) => void) | null = null;
@@ -15,7 +16,8 @@ const practiceDir = process.env['POS_DATA_DIR'];
 if (practiceDir) app.setPath('userData', path.join(practiceDir, 'electron'));
 
 // Two windows writing to the same drawer would only confuse; the second one shows the first.
-if (!app.requestSingleInstanceLock()) app.quit();
+const isOnlyInstance = app.requestSingleInstanceLock();
+if (!isOnlyInstance) app.quit();
 app.on('second-instance', () => {
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
@@ -64,8 +66,7 @@ function createWindow(): void {
     },
   });
 
-  // Deny any popup / external window creation by default
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  lockNavigation(mainWindow.webContents);
 
   const devServerUrl = process.env['VITE_DEV_SERVER_URL'];
   if (devServerUrl) {
@@ -77,17 +78,9 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
-  // Enforce strict Content-Security-Policy
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:5173;",
-        ],
-      },
-    });
-  });
+  // Quitting takes a moment; without this the second copy would still open the store's database.
+  if (!isOnlyInstance) return;
+  applyDevPolicy(session.defaultSession);
 
   // Allow Web Serial API for commercial RS-232/USB scales (Torrey PCR series)
   const allowed = new Set<string>(['serial', 'clipboard-sanitized-write']);
@@ -121,7 +114,8 @@ void app.whenReady().then(() => {
     mainWindow?.webContents.send('pos:serial-ports', ports);
   });
 
-  ipcMain.handle('pos:choose-serial-port', (_event, portId: string) => {
+  ipcMain.handle('pos:choose-serial-port', (event, portId: string) => {
+    assertOwnWindow(event, mainWindow?.webContents);
     if (pendingSerialCallback) {
       const cb = pendingSerialCallback;
       pendingSerialCallback = null;
@@ -136,7 +130,8 @@ void app.whenReady().then(() => {
 
   startAutoSync(runtime);
 
-  ipcMain.handle('pos:rpc', async (_event, payload: { method: string; args: unknown[] }) => {
+  ipcMain.handle('pos:rpc', async (event, payload: { method: string; args: unknown[] }) => {
+    assertOwnWindow(event, mainWindow?.webContents);
     return dispatchPosMethod(runtime, payload.method, payload.args);
   });
 

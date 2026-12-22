@@ -110,6 +110,9 @@ export class PosService {
   }
 
   adjustInventory(input: AdjustInventoryInput): void {
+    if (input.qtyDeltaMilli > 0 && input.reason !== 'count_fix') {
+      throw new RangeError('Only a count can add stock');
+    }
     const needsPin =
       input.reason === 'count_fix' ||
       (input.reason !== 'home_use' && Math.abs(input.qtyDeltaMilli) >= 5000);
@@ -156,9 +159,14 @@ export class PosService {
   ): Promise<{ sale: SaleDto; printResult: { printed: boolean; error?: string | undefined } }> {
     const sale = this.repo.completeSaleTransaction(input, this.clock.nowIso());
     let printResult: { printed: boolean; error?: string | undefined } = { printed: false };
-    if (input.printReceipt !== false) {
+    const drawerOnly =
+      input.printReceipt === false &&
+      this.getPrinterConfig().openCashDrawer &&
+      sale.payments.some((p) => p.method === 'cash');
+    if (input.printReceipt !== false || drawerOnly) {
       try {
-        printResult = await this.printer.printSaleReceipt(sale);
+        if (drawerOnly) await this.printer.openCashDrawer?.();
+        else printResult = await this.printer.printSaleReceipt(sale);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         printResult = { printed: false, error: msg };

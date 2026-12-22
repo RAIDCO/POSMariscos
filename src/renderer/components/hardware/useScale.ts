@@ -217,6 +217,8 @@ export function useScale(
     controller.setPolling(listening, protocol);
     if (!listening) {
       forget();
+      // A tray left on from another screen would quietly take weight off every sale.
+      setTareMilli(0);
       return;
     }
     lastFrameAt.current = Date.now();

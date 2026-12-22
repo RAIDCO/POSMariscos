@@ -95,6 +95,10 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
       'Esa es la llave secreta y abre toda la base de datos. Usa la que dice publishable (o anon).',
   },
   {
+    match: /Sale is already voided/i,
+    message: () => 'Esa venta ya estaba cancelada.',
+  },
+  {
     match: /Nothing to undo/i,
     message: () => 'Eso ya no se puede deshacer. Vuelve a agregar el producto.',
   },

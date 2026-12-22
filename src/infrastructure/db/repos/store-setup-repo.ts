@@ -222,7 +222,7 @@ export function clearDemoData(ctx: DbContext): void {
   if (!getDemoDataStatus(ctx).present) throw new Error('There is no sample data to clear');
   ctx.db.transaction(() => {
     for (const table of STORE_TABLES) ctx.db.prepare(`DELETE FROM ${table}`).run();
-    ctx.db.prepare('UPDATE carts SET customer_id = NULL').run();
+    ctx.db.prepare(`UPDATE carts SET customer_id = NULL, price_list = 'retail'`).run();
     ctx.db.prepare('UPDATE sales SET replaces_sale_id = NULL').run();
     for (const table of ['sales', 'customers', 'presentations', 'products']) {
       ctx.db.prepare(`DELETE FROM ${table}`).run();

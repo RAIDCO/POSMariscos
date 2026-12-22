@@ -8,6 +8,7 @@ import {
   readCloudCredentials,
   saveCloudCredentials,
   setLastSyncResult,
+  setSetting,
 } from '../../sync/cloud-credentials';
 import {
   checkCloud,
@@ -172,12 +173,20 @@ export function configureCloudSync(
   );
   forgetCloudSession(readCloudCredentials(ctx.db, ctx.cipher));
 
-  if (status.supabaseUrl && before.supabaseUrl && status.supabaseUrl !== before.supabaseUrl) {
-    // A different project starts empty, so it needs the whole history, not just what is new.
-    ctx.db.transaction(() => {
-      ctx.db.exec('DELETE FROM sync_outbox;');
-      ctx.db.exec(ENQUEUE_EVERYTHING_SQL);
-    })();
+  if (status.configured && status.supabaseUrl) {
+    // Remembered apart from the address, so disconnecting in between does not hide the change.
+    const last = ctx.db.prepare(`SELECT value FROM settings WHERE key = 'cloud_history_url'`).get() as
+      | { value: string }
+      | undefined;
+    const historyUrl = last?.value ?? before.supabaseUrl;
+    if (historyUrl && historyUrl !== status.supabaseUrl) {
+      // A different project starts empty, so it needs the whole history, not just what is new.
+      ctx.db.transaction(() => {
+        ctx.db.exec('DELETE FROM sync_outbox;');
+        ctx.db.exec(ENQUEUE_EVERYTHING_SQL);
+      })();
+    }
+    setSetting(ctx.db, 'cloud_history_url', status.supabaseUrl, nowIso);
   }
 
   recordAudit(ctx, {

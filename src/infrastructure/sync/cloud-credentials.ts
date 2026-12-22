@@ -22,7 +22,9 @@ export interface CloudCredentials {
   supabaseUrl: string | null;
   supabaseKey: string | null;
   email: string | null;
+  /** null when there is none, or when it was saved by another Windows user or computer. */
   password: string | null;
+  hasPassword: boolean;
   lastSyncAt: string | null;
   lastSyncError: string | null;
 }
@@ -52,7 +54,7 @@ export function isServiceRoleKey(key: string): boolean {
   }
 }
 
-function setSetting(db: Database.Database, key: string, value: string, nowIso: string): void {
+export function setSetting(db: Database.Database, key: string, value: string, nowIso: string): void {
   db.prepare(
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
@@ -79,7 +81,7 @@ function publicKeyFromEnv(): string | null {
 
 /** The cloud answers nobody without the store account, so an address and a key are not enough. */
 export function isCloudReady(creds: CloudCredentials): boolean {
-  return Boolean(creds.supabaseUrl && creds.supabaseKey && creds.email);
+  return Boolean(creds.supabaseUrl && creds.supabaseKey && creds.email && creds.hasPassword);
 }
 
 export function readCloudCredentials(
@@ -98,6 +100,7 @@ export function readCloudCredentials(
     supabaseKey: get('supabase_anon_key') ?? publicKeyFromEnv(),
     email: get('supabase_email'),
     password: storedPassword ? cipher.decrypt(storedPassword) : null,
+    hasPassword: storedPassword !== null,
     lastSyncAt: get('last_cloud_sync_at'),
     lastSyncError: get('last_cloud_sync_error'),
   };
@@ -141,6 +144,11 @@ export function saveCloudCredentials(
   }
   if (input.password) {
     setSetting(db, 'supabase_password', cipher.encrypt(input.password), nowIso);
+  }
+  if (!url) {
+    // Disconnecting leaves no login behind.
+    setSetting(db, 'supabase_email', '', nowIso);
+    setSetting(db, 'supabase_password', '', nowIso);
   }
   setSetting(db, 'last_cloud_sync_error', '', nowIso);
   return getCloudSyncStatusDto(db);

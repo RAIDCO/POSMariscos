@@ -152,9 +152,12 @@ export function setCartCustomer(
         return;
       }
     }
+    // Wholesale came with the previous customer, so it leaves with them.
+    const before = getCartDto(ctx, cartId);
+    const priceList = before.customerAlwaysWholesale ? 'retail' : before.priceList;
     ctx.db
-      .prepare('UPDATE carts SET customer_id = ?, updated_at = ? WHERE id = ?')
-      .run(customerId, nowIso, cartId);
+      .prepare('UPDATE carts SET customer_id = ?, price_list = ?, updated_at = ? WHERE id = ?')
+      .run(customerId, priceList, nowIso, cartId);
   });
   run();
   return getCartDto(ctx, cartId);

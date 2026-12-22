@@ -15,6 +15,7 @@ export function voidSaleIntoCart(
   const run = ctx.db.transaction(() => {
     const sale = getSaleById(ctx, input.saleId);
     if (!sale) throw new Error(`Sale ${input.saleId} not found`);
+    if (sale.status === 'voided') throw new Error('Sale is already voided');
     const cartId = input.targetCartId;
     const voidedSale = voidSaleTransaction(ctx, sale.id, input.reason, input.workerId, nowIso);
 

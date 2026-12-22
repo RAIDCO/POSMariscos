@@ -14,6 +14,7 @@ const STRANGER = '22222222-2222-2222-2222-222222222222';
 const MIGRATIONS_DIR = path.resolve('supabase/migrations');
 
 let pg: PGlite;
+let signedUp: unknown[];
 
 /** The part of a Supabase project that the migrations rely on. */
 const SUPABASE_BASE = `
@@ -73,6 +74,8 @@ beforeAll(async () => {
   }
   await pg.query('insert into auth.users (id) values ($1)', [OWNER]);
   await pg.query('insert into auth.users (id) values ($1)', [STRANGER]);
+  signedUp = await rows('select user_id from public.store_members');
+  await pg.query('insert into public.store_members (user_id) values ($1)', [OWNER]);
 }, 30_000);
 
 afterAll(async () => {
@@ -80,7 +83,8 @@ afterAll(async () => {
 });
 
 describe('Supabase migrations on a real Postgres', () => {
-  it('lets in only the store account: the first one created', async () => {
+  it('lets in only the chosen account: signing up is not enough, not even first', async () => {
+    expect(signedUp).toEqual([]);
     expect(await rows('select user_id from public.store_members')).toEqual([{ user_id: OWNER }]);
   });
 

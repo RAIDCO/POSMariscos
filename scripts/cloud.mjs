@@ -4,6 +4,7 @@
 //   npm run cloud:look    what is in the database now (read only)
 //   npm run cloud:check   which migrations are missing (changes nothing)
 //   npm run cloud:push    apply the missing migrations
+//   npm run cloud:account [correo]   lets that account see and upload the store's data
 //   npm run cloud:test    who can read and write, checked with test accounts that are undone
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -25,11 +26,31 @@ union all
 select 'accounts', count(*)::text from auth.users
 order by 1, 2`;
 
+/** Without an email it takes the only account there is; with several, it asks which one. */
+function chooseAccount(email = '') {
+  if (email && !/^[\w.+-]+@[\w.-]+$/.test(email)) fail('Ese correo no se ve bien.');
+  return `do $$
+declare
+  wanted text := lower('${email}');
+  ids uuid[];
+begin
+  select array_agg(id) into ids from auth.users where wanted = '' or lower(email) = wanted;
+  if ids is null then
+    raise exception 'NO HAY CUENTA. Creala en Supabase, en Authentication, Users.';
+  elsif array_length(ids, 1) > 1 then
+    raise exception 'HAY VARIAS CUENTAS. Escribe el correo: npm run cloud:account -- correo';
+  end if;
+  insert into public.store_members (user_id) values (ids[1]) on conflict do nothing;
+end
+$$;`;
+}
+
 const COMMANDS = {
   look: ['db', 'query', '--read-only', LOOK],
   check: ['db', 'push', '--dry-run'],
   push: ['db', 'push', '--yes'],
   test: ['db', 'query', '--yes', '--file', 'supabase/checks/access.sql'],
+  account: ['db', 'query', '--yes', chooseAccount(process.argv[3])],
 };
 
 function fail(message) {
@@ -65,7 +86,7 @@ function parseAddress(address) {
 }
 
 const command = COMMANDS[process.argv[2]];
-if (!command) fail('Usa: npm run cloud:look, cloud:check, cloud:push o cloud:test');
+if (!command) fail('Usa: npm run cloud:look, cloud:check, cloud:push, cloud:account o cloud:test');
 
 const { url, secrets } = parseAddress(readAddress());
 const hide = (text) => {
@@ -92,6 +113,7 @@ for (const stream of [child.stdout, child.stderr]) {
 child.on('error', (err) => fail(hide(err.message)));
 child.on('close', (code) => {
   console.log(hide(output).trim());
-  if (process.argv[2] === 'test') console.log(code === 0 ? 'Permisos y subida: todo bien.' : 'Algo falló.');
+  const done = { test: 'Permisos y subida: todo bien.', account: 'Listo: esa cuenta ya es la de la tienda.' };
+  if (done[process.argv[2]]) console.log(code === 0 ? done[process.argv[2]] : 'No se pudo.');
   process.exitCode = code ?? 1;
 });

@@ -66,12 +66,31 @@ function posSqliteDevPlugin(): Plugin {
   };
 }
 
+/** Goes inside the built page, because the installed program opens it as a file, without headers. */
+function contentPolicyPlugin(): Plugin {
+  return {
+    name: 'content-policy',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content:
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+        },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
 export default defineConfig({
   base: './',
   // The screens use no environment variables, and a database password kept in .env must never
   // reach them. On Windows, a file named .ENV also made Vite restart without end.
   envDir: false,
-  plugins: [react(), tailwindcss(), posSqliteDevPlugin()],
+  plugins: [react(), tailwindcss(), posSqliteDevPlugin(), contentPolicyPlugin()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

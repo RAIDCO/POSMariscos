@@ -14,6 +14,7 @@
     "cloud:check": "node scripts/cloud.mjs check",
     "cloud:push": "node scripts/cloud.mjs push",
     "cloud:test": "node scripts/cloud.mjs test",
+    "cloud:account": "node scripts/cloud.mjs account",
     "cloud:new": "supabase migration new",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "lint": "eslint . --max-warnings=0",

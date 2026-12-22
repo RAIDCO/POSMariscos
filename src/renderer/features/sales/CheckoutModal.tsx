@@ -39,6 +39,7 @@ export function CheckoutModal({
   cart,
   customers,
   printerStatus,
+  cashOpen,
   onSelectCustomer,
   onConfirm,
   onClose,
@@ -46,6 +47,7 @@ export function CheckoutModal({
   cart: CartDto;
   customers: CustomerDto[];
   printerStatus: PrinterStatus;
+  cashOpen: boolean;
   onSelectCustomer: (customerId: string) => void;
   onConfirm: (payments: PaymentLine[], printTicket: boolean, changeCents: number) => Promise<void>;
   onClose: () => void;
@@ -258,6 +260,11 @@ export function CheckoutModal({
           )}
         </div>
 
+        {!cashOpen && (
+          <p className="mt-3 text-sm font-bold text-mango">
+            La caja está cerrada. La venta se guarda, pero no saldrá en ningún corte.
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           {printerStatus === 'ready' ? (
             <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink">

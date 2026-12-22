@@ -218,7 +218,7 @@ function CloudForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Correo de la cuenta de la tienda"
-          hint="La que creaste en Authentication, Users."
+          hint="La que creaste en Authentication, Users, y elegiste con npm run cloud:account."
         >
           <input
             type="email"

@@ -281,6 +281,7 @@ export function SalesPage({
           cart={activeCart}
           customers={customers}
           printerStatus={printerStatus}
+          cashOpen={cashOpen}
           onSelectCustomer={(id) => void run(() => posClient.setCartCustomer(activeCart.id, id))}
           onConfirm={handleConfirmSale}
           onClose={() => setCheckoutOpen(false)}

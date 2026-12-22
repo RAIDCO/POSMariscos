@@ -6,22 +6,16 @@ declare
   store uuid := gen_random_uuid();
   stranger uuid := gen_random_uuid();
   tag text := 'check-' || gen_random_uuid();
-  no_members boolean;
   n integer;
 begin
   begin
-    select not exists (select 1 from public.store_members) into no_members;
-    insert into auth.users (id, aud, role, email)
-      values (store, 'authenticated', 'authenticated', tag || '@example.invalid');
-    if no_members and not exists (select 1 from public.store_members where user_id = store) then
-      raise exception 'FAILED: the first account did not become the store account';
+    insert into auth.users (id, aud, role, email) values
+      (store, 'authenticated', 'authenticated', tag || '@example.invalid'),
+      (stranger, 'authenticated', 'authenticated', tag || '-2@example.invalid');
+    if exists (select 1 from public.store_members where user_id in (store, stranger)) then
+      raise exception 'FAILED: a new account gets in by itself';
     end if;
-    insert into public.store_members (user_id) values (store) on conflict do nothing;
-    insert into auth.users (id, aud, role, email)
-      values (stranger, 'authenticated', 'authenticated', tag || '-2@example.invalid');
-    if exists (select 1 from public.store_members where user_id = stranger) then
-      raise exception 'FAILED: a second account was let in';
-    end if;
+    insert into public.store_members (user_id) values (store);
 
     -- The store account uploads a sale twice, like the program does after a lost connection.
     perform set_config('request.jwt.claims', json_build_object('sub', store, 'role', 'authenticated')::text, true);

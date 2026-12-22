@@ -72,7 +72,7 @@ export class EscPosReceiptPrinter implements ReceiptPrinterPort {
       `Ticket ${sale.folio}`,
       this.config.openCashDrawer && hasCash && sale.status === 'completed',
     );
-    if (this.lastError) throw new Error(this.lastError);
+    if (!result.printed && result.error !== NO_PRINTER) throw new Error(result.error);
     return result;
   }
 

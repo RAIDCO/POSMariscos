@@ -36,7 +36,7 @@ function networkError(err: unknown): string {
 
 function explainStatus(status: number): string {
   if (status === 401) return 'Supabase rechazó la clave o la cuenta (HTTP 401). Revisa los datos de conexión.';
-  if (status === 403) return 'Esta cuenta no tiene permiso en la tienda (HTTP 403). Agrégala a store_members.';
+  if (status === 403) return 'Esta cuenta no tiene permiso en la tienda (HTTP 403). Ejecuta npm run cloud:account.';
   if (status === 404) return 'Faltan las tablas en Supabase (HTTP 404). Ejecuta npm run cloud:push.';
   return `Supabase respondió con error (HTTP ${status}).`;
 }
@@ -58,9 +58,10 @@ async function authHeaders(
 ): Promise<{ ok: true; headers: Record<string, string> } | { ok: false; error: string }> {
   const apikey = creds.supabaseKey ?? '';
   if (!creds.email || !creds.password) {
-    // Only legacy keys are JWTs; sending a publishable key as a bearer token is rejected.
-    const bearer = apikey.startsWith('sb_') ? {} : { Authorization: `Bearer ${apikey}` };
-    return { ok: true, headers: { apikey, ...bearer } };
+    return {
+      ok: false,
+      error: 'No se puede leer la contraseña guardada en esta computadora. Escríbela otra vez en Ajustes.',
+    };
   }
 
   const key = sessionKey(creds);

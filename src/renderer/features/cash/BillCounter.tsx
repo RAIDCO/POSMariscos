@@ -23,7 +23,10 @@ export function BillCounter({
   const setCount = (cents: number, count: string) =>
     setCounts((p) => ({ ...p, [cents]: count.replace(/\D/g, '').slice(0, 4) }));
   const step = (cents: number, by: number) =>
-    setCount(cents, String(Math.max(0, (Number(counts[cents]) || 0) + by)));
+    setCounts((p) => ({
+      ...p,
+      [cents]: String(Math.min(9999, Math.max(0, (Number(p[cents]) || 0) + by))),
+    }));
   return (
     <Modal
       title="Contar billetes y monedas"

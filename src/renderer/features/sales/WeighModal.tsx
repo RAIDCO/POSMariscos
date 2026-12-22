@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import type { PresentationDto, ProductDto } from '../../../application/types';
 import { formatMxn, formatQty, parseQtyToMilli } from '../../../domain/format';
 import { lineTotal, MILLI_PER_UNIT } from '../../../domain/money';
@@ -114,7 +115,11 @@ export function WeighModal({
                   onChange={(e) => type(e.target.value)}
                   placeholder={isKg ? '0.000' : '0'}
                   className={`field-control numerals py-3 pr-16 text-[56px] font-extrabold ${
-                    fromScale ? 'border-cobalt bg-cobalt-wash' : ''
+                    !fromScale
+                      ? ''
+                      : scale.mode === 'practice'
+                        ? 'border-mango bg-mango-wash'
+                        : 'border-cobalt bg-cobalt-wash'
                   }`}
                 />
                 <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg font-bold text-ink-muted">
@@ -126,7 +131,7 @@ export function WeighModal({
             {scaleOn && (
               <div className="-mt-2 flex min-h-8 flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
                 {typed !== null ? (
-                  <Button size="sm" variant="quiet" onClick={() => setTyped(null)}>
+                  <Button variant="quiet" onClick={() => setTyped(null)}>
                     Volver a la báscula ({formatKg(scale.netMilli)} kg)
                   </Button>
                 ) : (
@@ -135,19 +140,17 @@ export function WeighModal({
                       {scale.state === 'ok' && !fromScale
                         ? 'Pon el producto en la báscula'
                         : describeScale(scale).text}
-                      {scale.mode === 'practice' && ' (de práctica)'}
+                      {scale.mode === 'practice' && (
+                        <span className="block text-mango">Peso de práctica, no es real</span>
+                      )}
                     </span>
                     {scale.tareMilli > 0 ? (
-                      <Button size="sm" variant="ghost" onClick={scale.clearTare}>
-                        Quitar charola de {(scale.tareMilli / 1000).toFixed(3)} kg
+                      <Button className="text-mango" onClick={scale.clearTare}>
+                        Menos charola {formatKg(scale.tareMilli)} kg
+                        <X className="h-4 w-4" />
                       </Button>
                     ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={!fromScale || !scale.stable}
-                        onClick={scale.tare}
-                      >
+                      <Button disabled={!fromScale || !scale.stable} onClick={scale.tare}>
                         Descontar charola
                       </Button>
                     )}
@@ -157,7 +160,7 @@ export function WeighModal({
             )}
 
             {isKg && !pres && (
-              <div className="grid grid-cols-6 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                 {KG_PRESETS.map((p) => (
                   <Button
                     key={p.value}
@@ -180,7 +183,9 @@ export function WeighModal({
                 {product.presentations.map((p) => (
                   <Button
                     key={p.id}
-                    variant={pres?.id === p.id ? 'primary' : 'secondary'}
+                    variant={
+                      pres?.id === p.id ? 'primary' : p.qtyMilli !== null ? 'quiet' : 'secondary'
+                    }
                     title={
                       p.qtyMilli === null
                         ? 'Se pesa cada vez'
@@ -192,6 +197,7 @@ export function WeighModal({
                         : setPres(pres?.id === p.id ? null : p)
                     }
                   >
+                    {p.qtyMilli !== null && <Plus className="h-4 w-4" />}
                     {p.name}
                   </Button>
                 ))}

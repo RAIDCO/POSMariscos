@@ -55,6 +55,6 @@ Sin equipo se puede practicar con **Practicar sin báscula** y con las lecturas 
    - `SUPABASE_DB_URL`: solo para los comandos `cloud:*`. La aplicación nunca la lee.
    - `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`: la aplicación las toma en desarrollo. En la caja instalada se escriben en Ajustes.
 2. `npm run cloud:look` enseña qué hay, `npm run cloud:check` dice qué falta, `npm run cloud:push` lo aplica y `npm run cloud:test` revisa quién puede leer y escribir, con cuentas de prueba que se deshacen solas.
-3. En Supabase, en Authentication, crea la cuenta de la tienda. **La primera cuenta es la que puede ver los datos**, así que créala enseguida y luego apaga los registros nuevos.
+3. En Supabase, en Authentication, Users, crea la cuenta de la tienda (marca Auto Confirm User). Luego corre `npm run cloud:account`: solo la cuenta que elijas así puede ver y subir datos.
 4. En **Ajustes, Nube y respaldos**, pon esa cuenta (y la dirección y la llave pública, si no vienen del `.env`). Sin cuenta la nube no cuenta como conectada y no se sube nada.
 5. Para cambiar tablas: `npm run cloud:new nombre_del_cambio`, escribe el SQL en el archivo nuevo y corre `npm run cloud:push`.

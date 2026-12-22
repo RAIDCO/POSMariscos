@@ -164,6 +164,11 @@ describe('When it uploads', () => {
     expect(s.pendingOf(product.id)).toBe(0); // same project: nothing to repeat
     s.configure({ supabaseUrl: 'https://tienda-b.supabase.co' });
     expect(s.pendingOf(product.id)).toBe(1);
+
+    await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), recordingFetch().fetchFn);
+    s.configure({ supabaseUrl: null });
+    s.configure({ supabaseUrl: 'https://tienda-c.supabase.co' });
+    expect(s.pendingOf(product.id)).toBe(1); // also when it was disconnected in between
   });
 
   it('runs by itself every minute, only when there is a cloud and something pending', async () => {

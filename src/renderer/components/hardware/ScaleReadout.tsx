@@ -40,7 +40,11 @@ export function ScaleChip(): React.JSX.Element {
       type="button"
       onClick={openHardwarePage}
       title="Ver la báscula, el lector y la impresora"
-      className="flex min-h-12 shrink-0 items-center gap-2.5 rounded-[10px] border border-line bg-surface px-3 text-left transition-colors hover:border-line-strong"
+      className={`flex min-h-12 shrink-0 items-center gap-2.5 rounded-[10px] border px-3 text-left transition-colors ${
+        scale.mode === 'practice'
+          ? 'border-mango bg-mango-wash'
+          : 'border-line bg-surface hover:border-line-strong'
+      }`}
     >
       <LineArt
         name="scale"
@@ -55,8 +59,14 @@ export function ScaleChip(): React.JSX.Element {
             </span>
             <span className="ml-1 text-sm font-bold text-ink-muted">kg</span>
           </span>
-          <span className={`block text-[12px] leading-tight font-bold ${status.tone}`}>
-            {scale.mode === 'practice' && scale.state === 'ok' ? 'De práctica' : status.text}
+          <span
+            className={`block text-[12px] leading-tight font-bold ${scale.mode === 'practice' || scale.tareMilli > 0 ? 'text-mango' : status.tone}`}
+          >
+            {scale.mode === 'practice'
+              ? 'Peso de práctica'
+              : scale.tareMilli > 0 && scale.state === 'ok'
+                ? `Menos charola ${formatKg(scale.tareMilli)}`
+                : status.text}
           </span>
         </span>
       ) : (
@@ -112,19 +122,17 @@ export function ScaleCaptureBar({
         </div>
         <div className={`text-[13px] font-bold ${status.tone}`}>
           {status.text}
-          {scale.mode === 'practice' && (
-            <span className="text-ink-muted"> (báscula de práctica)</span>
-          )}
+          {scale.mode === 'practice' && <span className="text-mango"> (peso de práctica)</span>}
         </div>
       </div>
       <div className="flex items-center gap-2">
         {scale.tareMilli > 0 ? (
-          <Button size="sm" variant="ghost" onClick={scale.clearTare}>
-            Charola −{(scale.tareMilli / 1000).toFixed(3)} kg
-            <X className="h-3.5 w-3.5" />
+          <Button className="text-mango" onClick={scale.clearTare}>
+            Menos charola {formatKg(scale.tareMilli)} kg
+            <X className="h-4 w-4" />
           </Button>
         ) : (
-          <Button size="sm" variant="ghost" disabled={!ready} onClick={scale.tare}>
+          <Button disabled={!ready} onClick={scale.tare}>
             Descontar charola
           </Button>
         )}

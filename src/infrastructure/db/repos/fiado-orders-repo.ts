@@ -130,7 +130,8 @@ export function adjustFiadoBalance(
 
   const run = ctx.db.transaction(() => {
     const before = recomputeCustomerFiadoBalance(ctx, customerId, nowIso);
-    if (before + deltaCents < 0) {
+    // Raising the balance is always fine: that is how credit left by a cancelled sale is used up.
+    if (deltaCents < 0 && before + deltaCents < 0) {
       throw new RangeError('Fiado balance cannot become negative');
     }
     ctx.db
@@ -257,7 +258,7 @@ export function loadOrderIntoCart(
   nowIso: string,
 ): CartDto {
   const order = listOrders(ctx).find((o) => o.id === orderId);
-  if (!order) throw new Error('Order not found');
+  if (order?.status !== 'pending') throw new Error('Order not found');
   const run = ctx.db.transaction(() => {
     clearCart(ctx, cartId, nowIso);
     if (order.customerId) {

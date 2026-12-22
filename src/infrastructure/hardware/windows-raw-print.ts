@@ -82,7 +82,10 @@ export class WindowsRawPrinter {
   }
 
   private getHelper(): ChildProcessWithoutNullStreams {
-    if (this.helper && this.helper.exitCode === null) return this.helper;
+    const current = this.helper;
+    if (current && current.exitCode === null && current.signalCode === null && current.stdin.writable) {
+      return current;
+    }
     const powershell = path.join(
       process.env['SystemRoot'] ?? 'C:\\Windows',
       'System32\\WindowsPowerShell\\v1.0\\powershell.exe',
@@ -91,6 +94,9 @@ export class WindowsRawPrinter {
     const child = spawn(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
       windowsHide: true,
     });
+    // Between jobs nobody else listens, and an unheard error would close the whole program.
+    child.on('error', () => undefined);
+    child.stdin.on('error', () => undefined);
     this.helper = child;
     return child;
   }
@@ -106,6 +112,7 @@ export class WindowsRawPrinter {
         child.stderr.off('data', onError);
         child.off('exit', onExit);
         child.off('error', onSpawnError);
+        child.stdin.off('error', onSpawnError);
         if (error === undefined) resolve();
         else reject(new Error(error));
       };
@@ -128,6 +135,7 @@ export class WindowsRawPrinter {
       child.stderr.on('data', onError);
       child.once('exit', onExit);
       child.once('error', onSpawnError);
+      child.stdin.once('error', onSpawnError);
       const parts = [b64(printer), b64(title), Buffer.from(data).toString('base64')];
       if (outputFile) parts.push(b64(outputFile));
       child.stdin.write(`${parts.join(' ')}\n`);
