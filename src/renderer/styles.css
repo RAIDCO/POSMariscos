@@ -1,0 +1,210 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/big-shoulders-display';
+
+/*
+ * "Azulejo y hielo" — tile & ice.
+ * Cool tile-white canvas, deep sea ink, Talavera cobalt for the one primary action per screen,
+ * limón for money coming in, mango for warnings, chile for danger.
+ * Prices, totals and weights use a condensed signage face, like a painted market price board.
+ */
+@theme {
+  --color-hielo: #eef2f5;
+  --color-surface: #ffffff;
+  --color-sunk: #e6ecf1;
+  --color-line: #d2dbe3;
+  --color-line-strong: #b4c1cd;
+
+  --color-ink: #10243a;
+  --color-ink-muted: #4d6175;
+  --color-ink-faint: #7a8c9d;
+
+  --color-cobalt: #1d47a1;
+  --color-cobalt-strong: #163a86;
+  --color-cobalt-wash: #e4ebf8;
+
+  --color-limon: #3a7317;
+  --color-limon-strong: #2f5f12;
+  --color-limon-wash: #e7f1dc;
+
+  --color-mango: #8f5300;
+  --color-mango-wash: #fbefd6;
+
+  --color-chile: #b3261e;
+  --color-chile-wash: #fbe7e5;
+
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-hielo);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    user-select: none;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
+
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-cobalt) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* Windows draws heavy classic scrollbars; keep them thin and quiet. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  ::selection {
+    background: var(--color-cobalt);
+    color: white;
+  }
+}
+
+@layer components {
+  /* Signage numerals: prices, totals, weights, folios. */
+  .numerals {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: 0.005em;
+    line-height: 1;
+  }
+
+  /* Horizontal chip/tab strips: scroll by touch, wheel or keyboard without a visible bar. */
+  .scroll-strip {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field-control {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    padding: 0.6rem 0.8rem;
+    font-size: 0.95rem;
+    color: var(--color-ink);
+    transition:
+      border-color 120ms,
+      box-shadow 120ms;
+  }
+
+  .field-control:hover {
+    border-color: var(--color-line-strong);
+  }
+
+  .field-control:focus {
+    outline: none;
+    border-color: var(--color-cobalt);
+    box-shadow: 0 0 0 3px var(--color-cobalt-wash);
+  }
+
+  .field-control::placeholder {
+    color: var(--color-ink-faint);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    padding: 0 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.35;
+    opacity: 0.75;
+  }
+
+  .data-table {
+    width: 100%;
+    font-size: 14px;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .data-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line-strong);
+    padding: 0.7rem 1rem;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+  }
+
+  .data-table td {
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+  }
+
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .data-table tbody tr:hover td {
+    background: color-mix(in srgb, var(--color-hielo) 70%, transparent);
+  }
+
+  .data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* The one orchestrated moment: a new ticket line settles in. */
+  .line-enter {
+    animation: line-enter 260ms ease-out;
+  }
+
+  @keyframes line-enter {
+    from {
+      background-color: var(--color-cobalt-wash);
+      transform: translateY(-3px);
+    }
+    to {
+      background-color: transparent;
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

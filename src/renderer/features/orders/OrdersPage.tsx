@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { Check, X } from 'lucide-react';
+import type { CartDto, CustomerDto, OrderDto, ProductDto } from '../../../application/types';
+import { formatQty } from '../../../domain/format';
+import { posClient } from '../../api';
+import type { OrdersSubTab } from '../../components/layout/navigation-types';
+import { Badge } from '../../components/ui/Badge';
+import { Button, EmptyState, IconButton } from '../../components/ui/controls';
+import { errorMessage } from '../../error-messages';
+import { calendarParts, formatCalendarDate } from '../../format-time';
+import { NewOrderForm } from './NewOrderForm';
+
+interface OrdersPageProps {
+  subTab: OrdersSubTab;
+  onSelectSubTab: (tab: OrdersSubTab) => void;
+  orders: OrderDto[];
+  customers: CustomerDto[];
+  products: ProductDto[];
+  activeCart: CartDto | undefined;
+  onSwitchToSales: () => void;
+  onRefresh: () => Promise<void>;
+  onNotify: (msg: string, kind?: 'success' | 'error') => void;
+}
+
+export function OrdersPage({
+  subTab,
+  onSelectSubTab,
+  orders,
+  customers,
+  products,
+  activeCart,
+  onSwitchToSales,
+  onRefresh,
+  onNotify,
+}: OrdersPageProps): React.JSX.Element {
+  const [showClosed, setShowClosed] = useState(false);
+  const pending = orders.filter((o) => o.status === 'pending');
+  const closed = orders.filter((o) => o.status !== 'pending');
+
+  const run = async (action: () => Promise<unknown>, success?: string): Promise<boolean> => {
+    try {
+      await action();
+      await onRefresh();
+      if (success) onNotify(success);
+      return true;
+    } catch (err) {
+      onNotify(errorMessage(err), 'error');
+      return false;
+    }
+  };
+
+  const handleLoadToCart = async (order: OrderDto) => {
+    if (!activeCart) return;
+    if (activeCart.items.length > 0) {
+      onNotify(
+        `La cuenta de ${activeCart.workerName} tiene productos. Cóbrala o vacíala antes de cargar el pedido.`,
+        'error',
+      );
+      return;
+    }
+    const ok = await run(
+      () => posClient.loadOrderIntoCart(order.id, activeCart.id),
+      `Pedido cargado en la cuenta de ${activeCart.workerName}`,
+    );
+    if (ok) onSwitchToSales();
+  };
+
+  if (subTab === 'new_order') {
+    return (
+      <div className="h-full overflow-y-auto px-3 py-5 sm:px-6">
+        <NewOrderForm
+          customers={customers}
+          products={products}
+          onSuccess={async () => {
+            await onRefresh();
+            onSelectSubTab('list');
+          }}
+          onCancel={() => onSelectSubTab('list')}
+          onNotify={onNotify}
+        />
+      </div>
+    );
+  }
+
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  const renderOrder = (order: OrderDto) => {
+    const isPending = order.status === 'pending';
+    return (
+      <li key={order.id} className="flex flex-wrap items-start gap-4 border-b border-line px-5 py-4 last:border-b-0">
+        <DateBlock ymd={order.dueAt} overdue={isPending && order.dueAt.slice(0, 10) < today} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-base font-bold text-ink">{order.customerName ?? 'Cliente de mostrador'}</span>
+            {!isPending && (
+              <Badge tone={order.status === 'completed' ? 'success' : 'danger'}>
+                {order.status === 'completed' ? 'Entregado' : 'Cancelado'}
+              </Badge>
+            )}
+          </div>
+          <p className="mt-0.5 text-sm text-ink">
+            {order.items.map((i) => `${i.productName} ${formatQty(i.qtyMilli, i.baseUnit)}`).join(', ')}
+          </p>
+          {order.note && <p className="mt-1 text-sm text-ink-muted">{order.note}</p>}
+        </div>
+        {isPending && (
+          <div className="flex items-center gap-1">
+            <Button variant="primary" onClick={() => void handleLoadToCart(order)}>
+              Cobrar en cuenta de {activeCart?.workerName ?? 'caja'}
+            </Button>
+            <IconButton
+              label="Marcar entregado sin cobrar aquí"
+              onClick={() => void run(() => posClient.updateOrderStatus(order.id, 'completed'), 'Pedido marcado como entregado')}
+            >
+              <Check className="h-4 w-4" />
+            </IconButton>
+            <IconButton
+              label="Cancelar pedido"
+              tone="danger"
+              onClick={() => void run(() => posClient.updateOrderStatus(order.id, 'cancelled'), 'Pedido cancelado')}
+            >
+              <X className="h-4 w-4" />
+            </IconButton>
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <div className="h-full space-y-4 overflow-y-auto px-3 py-5 sm:px-6">
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {pending.length === 0 ? (
+          <EmptyState
+            title="No hay pedidos por entregar"
+            action={
+              <Button variant="primary" onClick={() => onSelectSubTab('new_order')}>
+                Anotar un pedido
+              </Button>
+            }
+          >
+            Anota aquí los encargos de restaurantes o los apartados del fin de semana.
+          </EmptyState>
+        ) : (
+          <ul>{[...pending].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(renderOrder)}</ul>
+        )}
+      </section>
+
+      {closed.length > 0 && (
+        <section>
+          <Button variant="ghost" size="sm" onClick={() => setShowClosed((v) => !v)}>
+            {showClosed ? 'Ocultar' : 'Ver'} entregados y cancelados ({closed.length})
+          </Button>
+          {showClosed && (
+            <ul className="mt-2 overflow-hidden rounded-2xl border border-line bg-surface opacity-80">
+              {closed.map(renderOrder)}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function DateBlock({ ymd, overdue }: { ymd: string; overdue: boolean }): React.JSX.Element {
+  const parts = calendarParts(ymd);
+  return (
+    <div
+      title={formatCalendarDate(ymd)}
+      className={`w-16 shrink-0 rounded-xl py-1.5 text-center ${overdue ? 'bg-chile-wash text-chile' : 'bg-hielo text-ink'}`}
+    >
+      <div className="text-xs font-bold capitalize">{parts?.weekday ?? ''}</div>
+      <div className="numerals text-[34px] font-extrabold">{parts?.day ?? ymd}</div>
+      <div className="text-xs font-bold">{overdue ? 'atrasado' : (parts?.month ?? '')}</div>
+    </div>
+  );
+}

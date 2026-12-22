@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+pos-data/
+out/
+coverage/
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm

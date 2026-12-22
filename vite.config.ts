@@ -1,0 +1,69 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import {
+  createPosRuntime,
+  dispatchPosMethod,
+  resolveDefaultDbPaths,
+  type PosRuntime,
+} from './src/main/dispatcher';
+
+function posSqliteDevPlugin(): Plugin {
+  let runtime: PosRuntime | null = null;
+
+  return {
+    name: 'pos-sqlite-dev-server',
+    configureServer(server) {
+      server.middlewares.use(
+        '/api/pos-rpc',
+        (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+          if (req.method !== 'POST') {
+            next();
+            return;
+          }
+
+          if (!runtime) {
+            const { dbPath, backupDir } = resolveDefaultDbPaths(process.cwd());
+            runtime = createPosRuntime(dbPath, backupDir);
+          }
+
+          let body = '';
+          req.on('data', (chunk: Buffer) => {
+            body += chunk.toString('utf8');
+          });
+          req.on('end', () => {
+            void (async () => {
+              try {
+                const parsed = JSON.parse(body) as { method: string; args: unknown[] };
+                const data = await dispatchPosMethod(runtime!, parsed.method, parsed.args ?? []);
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ ok: true, data }));
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ ok: false, error: message }));
+              }
+            })();
+          });
+        },
+      );
+    },
+  };
+}
+
+export default defineConfig({
+  base: './',
+  plugins: [react(), tailwindcss(), posSqliteDevPlugin()],
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+  },
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
+});
+

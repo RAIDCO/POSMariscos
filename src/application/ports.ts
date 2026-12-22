@@ -1,0 +1,188 @@
+import type { Cents, Milli } from '../domain/money';
+import type { PaymentMethod, PriceList } from '../domain/pricing';
+import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
+import type {
+  AdjustInventoryInput,
+  AuditLogDto,
+  BatchDto,
+  BulkPriceUpdateInput,
+  CartDto,
+  CashCutDto,
+  CategoryDto,
+  CloudConnectionTestResultDto,
+  CloudSyncStatusDto,
+  CompleteSaleInput,
+  CustomerDto,
+  FiadoLedgerEntryDto,
+  HealthStatusDto,
+  OrderDto,
+  ProductDto,
+  ProfitReportDto,
+  ReceivePurchaseInput,
+  SaleDto,
+  SupplierDto,
+  SyncResultDto,
+  UpsertProductInput,
+  WorkerDto,
+} from './types';
+
+export interface ClockPort {
+  nowIso(): string;
+  nowMs(): number;
+}
+
+export interface IdGenPort {
+  nextId(): string;
+}
+
+export interface PinVerificationResult {
+  ok: boolean;
+  lockedUntilIso?: string | undefined;
+  remainingAttempts?: number | undefined;
+}
+
+export interface PinPort {
+  verifyPin(pin: string): PinVerificationResult;
+  changePin(currentPin: string, newPin: string): boolean;
+}
+
+export interface ReceiptPrinterPort {
+  printSaleReceipt(sale: SaleDto): Promise<PrintResultDto>;
+  printText?(text: string, title?: string): Promise<PrintResultDto>;
+  printTestTicket?(terminalName: string): Promise<PrintResultDto>;
+  getConfig?(): PrinterConfigDto;
+  configure?(config: PrinterConfigDto): void;
+  listPrinters?(): Promise<SystemPrinterDto[]>;
+  getStatus(): 'ready' | 'simulated' | 'error';
+}
+
+export interface PosRepositoryPort {
+  // Terminal & Workers
+  getTerminalInfo(): { id: string; name: string };
+  listWorkers(): WorkerDto[];
+  createWorker(name: string): WorkerDto;
+
+  // Categories & Products
+  listCategories(): CategoryDto[];
+  createCategory(name: string): CategoryDto;
+  listProducts(nowMs: number): ProductDto[];
+  upsertProduct(input: UpsertProductInput, nowIso: string, nowMs: number): ProductDto;
+  bulkUpdatePrices(
+    updates: BulkPriceUpdateInput['updates'],
+    workerId: string,
+    nowIso: string,
+  ): void;
+
+  // Suppliers, Purchases & Batches
+  listSuppliers(): SupplierDto[];
+  createSupplier(name: string, phone: string | null, nowIso: string): SupplierDto;
+  listActiveBatches(nowMs: number): BatchDto[];
+  receivePurchase(input: ReceivePurchaseInput, nowIso: string): { purchaseId: string; batchIds: string[] };
+  adjustInventory(
+    input: AdjustInventoryInput,
+    pinUsed: boolean,
+    nowIso: string,
+  ): void;
+
+  // Carts (Worker Tabs)
+  listCarts(): CartDto[];
+  setCartPriceList(cartId: string, priceList: PriceList, nowIso: string): CartDto;
+  setCartCustomer(cartId: string, customerId: string | null, nowIso: string): CartDto;
+  upsertCartItem(
+    cartId: string,
+    productId: string,
+    presentationId: string | null,
+    qtyMilli: Milli,
+    nowIso: string,
+  ): CartDto;
+  setCartItemPriceOverride(
+    cartItemId: string,
+    unitPriceOverrideCents: Cents | null,
+    workerId: string,
+    nowIso: string,
+  ): CartDto;
+  removeCartItem(cartItemId: string, nowIso: string): CartDto;
+  clearCart(cartId: string, nowIso: string): CartDto;
+
+  // Sales
+  completeSaleTransaction(
+    input: CompleteSaleInput,
+    nowIso: string,
+  ): SaleDto;
+  voidSaleTransaction(
+    saleId: string,
+    reason: string,
+    workerId: string,
+    nowIso: string,
+  ): SaleDto;
+  listSales(limit?: number): SaleDto[];
+  getSaleById(saleId: string): SaleDto | null;
+
+  // Customers & Fiado
+  listCustomers(): CustomerDto[];
+  upsertCustomer(
+    input: { id?: string | undefined; name: string; phone?: string | null | undefined; alwaysWholesale: boolean },
+    nowIso: string,
+  ): CustomerDto;
+  getCustomerLedger(customerId: string): FiadoLedgerEntryDto[];
+  recordFiadoPayment(
+    customerId: string,
+    amountCents: Cents,
+    method: Exclude<PaymentMethod, 'fiado'>,
+    nowIso: string,
+  ): CustomerDto;
+  adjustFiadoBalance(
+    customerId: string,
+    deltaCents: Cents,
+    reason: string,
+    workerId: string,
+    nowIso: string,
+  ): CustomerDto;
+
+  // Orders / Reservations
+  listOrders(): OrderDto[];
+  createOrder(
+    input: {
+      customerId: string | null;
+      dueAt: string;
+      note: string | null;
+      items: { productId: string; qtyMilli: Milli }[];
+    },
+    nowIso: string,
+  ): OrderDto;
+  updateOrderStatus(
+    orderId: string,
+    status: 'pending' | 'completed' | 'cancelled',
+    nowIso: string,
+  ): OrderDto;
+  loadOrderIntoCart(orderId: string, cartId: string, nowIso: string): CartDto;
+
+  // Cash Cuts
+  getActiveCashCut(): CashCutDto | null;
+  listCashCuts(): CashCutDto[];
+  openCashCut(workerId: string, openingCashCents: Cents, nowIso: string): CashCutDto;
+  closeCashCut(cashCutId: string, countedCashCents: Cents, nowIso: string): CashCutDto;
+
+  // Reports, Audit & Health
+  getProfitReport(): ProfitReportDto;
+  listAuditLogs(limit?: number): AuditLogDto[];
+  recordAudit(entry: {
+    action: string;
+    entity: string | null;
+    entityId: string | null;
+    workerId: string | null;
+    pinUsed: boolean;
+    detail: Record<string, unknown>;
+    nowIso: string;
+  }): void;
+  getHealthStatus(printerStatus: 'ready' | 'simulated' | 'error'): HealthStatusDto;
+  createBackup(nowIso: string): { backupPath: string; createdAt: string };
+  syncPendingOutbox(nowIso: string): Promise<SyncResultDto>;
+  configureCloudSync?(
+    supabaseUrl: string | null,
+    supabaseAnonKey: string | null,
+    workerId: string,
+    nowIso: string,
+  ): CloudSyncStatusDto;
+  testCloudConnection?(): Promise<CloudConnectionTestResultDto>;
+}
