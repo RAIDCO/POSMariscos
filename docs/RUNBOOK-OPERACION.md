@@ -51,8 +51,10 @@ Todo está en **Ajustes, Equipo**. Usa la ventana de escritorio (`npm.cmd run el
 Sin equipo se puede practicar con **Practicar sin báscula** y con las lecturas simuladas.
 
 ## 5. Nube (Supabase)
-1. Copia `.env.example` como `.env` y pon la dirección de la base de datos. Ese archivo no se sube a git ni lo lee la app.
-2. `npm run cloud:look` enseña qué hay, `npm run cloud:check` dice qué falta y `npm run cloud:push` lo aplica.
+1. Copia `.env.example` como `.env` y llena las tres variables. Ese archivo no se sube a git.
+   - `SUPABASE_DB_URL`: solo para los comandos `cloud:*`. La aplicación nunca la lee.
+   - `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`: la aplicación las toma en desarrollo. En la caja instalada se escriben en Ajustes.
+2. `npm run cloud:look` enseña qué hay, `npm run cloud:check` dice qué falta, `npm run cloud:push` lo aplica y `npm run cloud:test` revisa quién puede leer y escribir, con cuentas de prueba que se deshacen solas.
 3. En Supabase, en Authentication, crea la cuenta de la tienda. **La primera cuenta es la que puede ver los datos**, así que créala enseguida y luego apaga los registros nuevos.
-4. En **Ajustes, Nube y respaldos**, pon la dirección del proyecto, la llave pública (publishable) y esa cuenta.
+4. En **Ajustes, Nube y respaldos**, pon esa cuenta (y la dirección y la llave pública, si no vienen del `.env`). Sin cuenta la nube no cuenta como conectada y no se sube nada.
 5. Para cambiar tablas: `npm run cloud:new nombre_del_cambio`, escribe el SQL en el archivo nuevo y corre `npm run cloud:push`.

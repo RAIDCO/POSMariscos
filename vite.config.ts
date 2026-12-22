@@ -25,6 +25,14 @@ function posSqliteDevPlugin(): Plugin {
             return;
           }
 
+          // Only this program's own screens may use the store, not another website open in the browser.
+          const { origin, host } = req.headers;
+          if (origin && origin !== `http://${host}`) {
+            res.statusCode = 403;
+            res.end();
+            return;
+          }
+
           if (!runtime) {
             loadPublicCloudEnv(process.cwd());
             const { dbPath, backupDir } = resolveDefaultDbPaths(process.cwd());
@@ -71,6 +79,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    fs: {
+      // Vite's own list plus the store's data, so the browser can never download either.
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/pos-data/**', '*.db', '*.db-*'],
+    },
   },
 });
 
