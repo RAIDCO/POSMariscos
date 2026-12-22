@@ -5,9 +5,9 @@ import { errorMessage } from '../src/renderer/error-messages';
 import { formatCalendarDate } from '../src/renderer/format-time';
 import { describeAuditAction } from '../src/renderer/features/settings/audit-labels';
 import { findByBarcode, resolveScanAction } from '../src/renderer/features/sales/barcode-lookup';
-import { evaluateCheckout } from '../src/renderer/features/sales/checkout-payments';
+import { evaluateCheckout, missingFor } from '../src/renderer/features/sales/checkout-payments';
 
-const EMPTY = { cashTendered: '', mixedCash: '', mixedTransfer: '', mixedFiado: '' };
+const EMPTY = { cashTendered: '', mixedCash: '', mixedTransfer: '', mixedCard: '', mixedFiado: '' };
 
 function product(partial: Partial<ProductDto> & Pick<ProductDto, 'id' | 'baseUnit'>): ProductDto {
   return {
@@ -75,6 +75,25 @@ describe('Checkout rules at the counter', () => {
       ],
       changeCents: 0,
     });
+  });
+});
+
+describe('The rest of a mixed payment', () => {
+  it('works out what is missing, with card as one of the parts', () => {
+    const inputs = { ...EMPTY, mixedCash: '1000' };
+    expect(missingFor('mixedCard', 229_050, inputs)).toBe(129_050);
+    expect(evaluateCheckout('mixed', 229_050, false, { ...inputs, mixedCard: '1290.50' })).toMatchObject({
+      ok: true,
+      payments: [
+        { method: 'cash', amountCents: 100_000 },
+        { method: 'card', amountCents: 129_050 },
+      ],
+    });
+  });
+
+  it('offers nothing when the other parts already cover it or are not numbers', () => {
+    expect(missingFor('mixedCard', 5000, { ...EMPTY, mixedCash: '50' })).toBeNull();
+    expect(missingFor('mixedCard', 5000, { ...EMPTY, mixedCash: 'x' })).toBeNull();
   });
 });
 

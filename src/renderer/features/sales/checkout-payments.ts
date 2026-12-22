@@ -7,6 +7,7 @@ export interface CheckoutInputs {
   cashTendered: string;
   mixedCash: string;
   mixedTransfer: string;
+  mixedCard: string;
   mixedFiado: string;
 }
 
@@ -78,21 +79,22 @@ export function evaluateCheckout(
 
   if (mode === 'fiado') {
     if (!hasCustomer) {
-      return { ok: false, reason: 'Elige un cliente en la cuenta para anotar a fiado.' };
+      return { ok: false, reason: 'Elige a quién se le anota.' };
     }
     return { ok: true, payments: [{ method: 'fiado', amountCents: totalCents }], changeCents: 0 };
   }
 
   const cash = parseOptional(inputs.mixedCash);
   const transfer = parseOptional(inputs.mixedTransfer);
+  const card = parseOptional(inputs.mixedCard);
   const fiado = parseOptional(inputs.mixedFiado);
-  if (cash === null || transfer === null || fiado === null) {
+  if (cash === null || transfer === null || card === null || fiado === null) {
     return { ok: false, reason: 'Revisa los montos: usa números como 150 o 150.50.' };
   }
   if (fiado > 0 && !hasCustomer) {
-    return { ok: false, reason: 'Elige un cliente en la cuenta para la parte a fiado.' };
+    return { ok: false, reason: 'Elige a quién se le anota la parte a fiado.' };
   }
-  const sum = cash + transfer + fiado;
+  const sum = cash + transfer + card + fiado;
   if (sum < totalCents) {
     return {
       ok: false,
@@ -106,6 +108,25 @@ export function evaluateCheckout(
   const payments: PaymentLine[] = [];
   if (cash > 0) payments.push({ method: 'cash', amountCents: cash });
   if (transfer > 0) payments.push({ method: 'transfer', amountCents: transfer });
+  if (card > 0) payments.push({ method: 'card', amountCents: card });
   if (fiado > 0) payments.push({ method: 'fiado', amountCents: fiado });
   return { ok: true, payments, changeCents: 0 };
+}
+
+export type MixedField = Exclude<keyof CheckoutInputs, 'cashTendered'>;
+
+/** What one part of a mixed payment has to be for the sum to match, or null if the rest is off. */
+export function missingFor(
+  field: MixedField,
+  totalCents: number,
+  inputs: CheckoutInputs,
+): number | null {
+  let rest = totalCents;
+  for (const key of ['mixedCash', 'mixedTransfer', 'mixedCard', 'mixedFiado'] as const) {
+    if (key === field) continue;
+    const cents = parseOptional(inputs[key]);
+    if (cents === null) return null;
+    rest -= cents;
+  }
+  return rest > 0 ? rest : null;
 }

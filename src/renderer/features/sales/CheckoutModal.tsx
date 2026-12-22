@@ -10,6 +10,8 @@ import { NumPad } from '../../components/ui/NumPad';
 import {
   type CheckoutInputs,
   evaluateCheckout,
+  type MixedField,
+  missingFor,
   type PaymentMode,
   suggestCash,
 } from './checkout-payments';
@@ -26,9 +28,10 @@ const MODES: {
   { id: 'mixed', label: 'Mixto', icon: SquareSplitHorizontal },
 ];
 
-const MIXED_FIELDS: { key: keyof CheckoutInputs; label: string }[] = [
+const MIXED_FIELDS: { key: MixedField; label: string }[] = [
   { key: 'mixedCash', label: 'Efectivo' },
   { key: 'mixedTransfer', label: 'Transferencia' },
+  { key: 'mixedCard', label: 'Tarjeta' },
   { key: 'mixedFiado', label: 'Fiado' },
 ];
 
@@ -56,6 +59,7 @@ export function CheckoutModal({
     cashTendered: '',
     mixedCash: '',
     mixedTransfer: '',
+    mixedCard: '',
     mixedFiado: '',
   });
 
@@ -70,7 +74,11 @@ export function CheckoutModal({
   };
 
   const evaluation = evaluateCheckout(mode, cart.totalCents, Boolean(cart.customerId), inputs);
-  const needsCustomer = (mode === 'fiado' || mode === 'mixed') && !cart.customerId;
+  const usesCustomer = mode === 'fiado' || mode === 'mixed';
+  const missing =
+    mode === 'mixed' && activeField !== 'cashTendered'
+      ? missingFor(activeField, cart.totalCents, inputs)
+      : null;
   const showPad = mode === 'cash' || mode === 'mixed';
 
   const submit = (e: React.FormEvent) => {
@@ -135,9 +143,13 @@ export function CheckoutModal({
                   />
                 </Field>
                 <div className="flex flex-wrap gap-1.5">
+                  <Button className="px-5 text-base" onClick={() => set('cashTendered', '')}>
+                    Exacto
+                  </Button>
                   {suggestCash(cart.totalCents).map((cents) => (
                     <Button
                       key={cents}
+                      className="text-base"
                       onClick={() => {
                         set('cashTendered', String(cents / 100));
                         setFresh(true);
@@ -158,14 +170,8 @@ export function CheckoutModal({
             {mode === 'card' && (
               <p className="text-ink">Cobra en la terminal y confirma cuando salga aprobado.</p>
             )}
-            {mode === 'fiado' && cart.customerId && (
-              <p className="text-ink">
-                Se anota en la cuenta de <strong>{cart.customerName}</strong>.
-              </p>
-            )}
-
             {mode === 'mixed' && (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {MIXED_FIELDS.map(({ key, label }, i) => (
                   <Field key={key} label={label}>
                     <input
@@ -183,17 +189,31 @@ export function CheckoutModal({
                     />
                   </Field>
                 ))}
+                <Button
+                  variant="quiet"
+                  className="col-span-2"
+                  disabled={missing === null}
+                  onClick={() => {
+                    if (missing === null) return;
+                    set(activeField, (missing / 100).toFixed(2));
+                    setFresh(true);
+                  }}
+                >
+                  {missing === null
+                    ? 'Toca dónde va el resto'
+                    : `Poner ${formatMxn(missing)} en ${MIXED_FIELDS.find((f) => f.key === activeField)?.label.toLowerCase()}`}
+                </Button>
               </div>
             )}
 
-            {needsCustomer && (
+            {usesCustomer && (
               <Field
                 label={
                   mode === 'fiado' ? '¿A quién se lo anotas?' : 'Cliente, si una parte va a fiado'
                 }
               >
                 <select
-                  value=""
+                  value={cart.customerId ?? ''}
                   onChange={(e) => onSelectCustomer(e.target.value)}
                   className="field-control"
                 >
@@ -239,18 +259,21 @@ export function CheckoutModal({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={printTicket && printerStatus === 'ready'}
-              disabled={printerStatus !== 'ready'}
-              onChange={(e) => setPrintTicket(e.target.checked)}
-              className="h-5 w-5 accent-cobalt"
-            />
-            {printerStatus === 'ready'
-              ? 'Imprimir ticket'
-              : 'Sin impresora: puedes copiar el ticket al final'}
-          </label>
+          {printerStatus === 'ready' ? (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={printTicket}
+                onChange={(e) => setPrintTicket(e.target.checked)}
+                className="h-6 w-6 accent-cobalt"
+              />
+              Imprimir ticket
+            </label>
+          ) : (
+            <p className="text-sm text-ink-muted">
+              Sin impresora. Al final puedes copiar el ticket.
+            </p>
+          )}
           <ModalActions className="mt-0">
             <Button variant="ghost" size="lg" onClick={onClose}>
               Volver

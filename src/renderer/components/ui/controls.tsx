@@ -4,13 +4,12 @@ export type ButtonVariant = 'primary' | 'money' | 'secondary' | 'ghost' | 'dange
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary:
-    'bg-cobalt text-white hover:bg-cobalt-strong disabled:bg-line-strong disabled:text-white',
-  money: 'bg-limon text-white hover:bg-limon-strong disabled:bg-line-strong disabled:text-white',
+  primary: 'bg-cobalt text-white hover:bg-cobalt-strong disabled:bg-line disabled:text-ink-muted',
+  money: 'bg-limon text-white hover:bg-limon-strong disabled:bg-line disabled:text-ink-muted',
   secondary:
     'border border-line-strong bg-surface text-ink hover:border-ink-muted hover:bg-hielo disabled:text-ink-faint',
   ghost: 'text-ink-muted hover:bg-sunk hover:text-ink disabled:text-ink-faint',
-  danger: 'bg-chile text-white hover:brightness-95 disabled:bg-line-strong',
+  danger: 'bg-chile text-white hover:brightness-95 disabled:bg-line disabled:text-ink-muted',
   quiet: 'bg-sunk text-ink hover:bg-line disabled:text-ink-faint',
 };
 

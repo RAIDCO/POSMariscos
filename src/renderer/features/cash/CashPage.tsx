@@ -15,6 +15,7 @@ export function CashPage({
   sales,
   workers,
   activeCart,
+  openAccounts,
   business,
   onSwitchToSales,
   onRefresh,
@@ -27,6 +28,7 @@ export function CashPage({
   sales: SaleDto[];
   workers: WorkerDto[];
   activeCart: CartDto | undefined;
+  openAccounts: string[];
   business: BusinessProfileDto;
   onSwitchToSales: () => void;
   onRefresh: () => Promise<void>;
@@ -51,6 +53,7 @@ export function CashPage({
             history={cashCuts.filter((c) => c.status === 'closed')}
             workers={workers}
             business={business}
+            openAccounts={openAccounts}
             onRefresh={onRefresh}
             onNotify={onNotify}
           />

@@ -11,6 +11,7 @@ import { errorMessage } from '../../error-messages';
 import { formatDateTime, formatWhen } from '../../format-time';
 import { BillCounter } from './BillCounter';
 import { CashMovements } from './CashMovements';
+import { ClosedDrawer } from './ClosedDrawer';
 import { describeDifference, tryCents } from './money-input';
 
 interface CashCutViewProps {
@@ -18,6 +19,8 @@ interface CashCutViewProps {
   history: CashCutDto[];
   workers: WorkerDto[];
   business: BusinessProfileDto;
+  /** Who still has products waiting to be paid. */
+  openAccounts: string[];
   onRefresh: () => Promise<void>;
   onNotify: Notify;
 }
@@ -106,6 +109,7 @@ export function CashCutView(props: CashCutViewProps): React.JSX.Element {
 
 function OpenDrawer({
   cut,
+  openAccounts,
   onCopy,
   onRefresh,
   onNotify,
@@ -115,6 +119,7 @@ function OpenDrawer({
 }): React.JSX.Element {
   const [counted, setCounted] = useState('');
   const [counting, setCounting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const cents = tryCents(counted);
   const diff = cents !== null ? describeDifference(cents - cut.expectedCashCents) : null;
   const fromSales =
@@ -123,6 +128,10 @@ function OpenDrawer({
   const close = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cents === null) return;
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
     try {
       await posClient.closeCashCut(cut.id, cents);
       setCounted('');
@@ -187,7 +196,10 @@ function OpenDrawer({
             type="text"
             inputMode="decimal"
             value={counted}
-            onChange={(e) => setCounted(e.target.value)}
+            onChange={(e) => {
+              setCounted(e.target.value);
+              setConfirming(false);
+            }}
             placeholder="0.00"
             className="field-control numerals text-3xl font-bold"
           />
@@ -195,17 +207,36 @@ function OpenDrawer({
         <Button size="lg" onClick={() => setCounting(true)}>
           Contar billetes
         </Button>
-        {diff && counted.trim() !== '' && (
-          <span className={`pb-3.5 font-bold ${diff.tone}`}>{diff.text}</span>
+        {diff && (
+          <span className={`numerals pb-2.5 text-[28px] font-bold ${diff.tone}`}>{diff.text}</span>
         )}
-        <span className="ml-auto flex gap-2">
-          <Button size="lg" variant="ghost" onClick={onCopy}>
-            Copiar
-          </Button>
-          <Button type="submit" variant="primary" size="lg" disabled={cents === null}>
-            Cerrar caja
-          </Button>
-        </span>
+        {confirming && diff ? (
+          <div className="flex w-full flex-wrap items-center gap-3 rounded-xl bg-sunk px-4 py-3">
+            <p className="min-w-0 flex-1 font-bold text-ink">
+              ¿Cerrar la caja con {formatMxn(cents ?? 0)}? Ya no se puede cambiar.
+              {openAccounts.length > 0 && (
+                <span className="block text-sm text-mango">
+                  Todavía hay productos sin cobrar en la cuenta de {openAccounts.join(', ')}.
+                </span>
+              )}
+            </p>
+            <Button size="lg" variant="ghost" onClick={() => setConfirming(false)}>
+              No
+            </Button>
+            <Button type="submit" variant="primary" size="lg">
+              Sí, cerrar
+            </Button>
+          </div>
+        ) : (
+          <span className="ml-auto flex gap-2">
+            <Button size="lg" variant="ghost" onClick={onCopy}>
+              Copiar para WhatsApp
+            </Button>
+            <Button type="submit" variant="primary" size="lg" disabled={cents === null}>
+              Cerrar caja
+            </Button>
+          </span>
+        )}
       </form>
 
       {counting && (
@@ -213,66 +244,11 @@ function OpenDrawer({
           onUse={(total) => {
             setCounted((total / 100).toFixed(2));
             setCounting(false);
+            setConfirming(false);
           }}
           onClose={() => setCounting(false)}
         />
       )}
-    </Panel>
-  );
-}
-
-function ClosedDrawer({ workers, onRefresh, onNotify }: CashCutViewProps): React.JSX.Element {
-  const [opening, setOpening] = useState('');
-  const [workerId, setWorkerId] = useState(workers[0]?.id ?? '');
-  const cents = opening.trim() === '' ? 0 : tryCents(opening);
-
-  const open = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (cents === null) return;
-    try {
-      await posClient.openCashCut(workerId, cents);
-      await onRefresh();
-      onNotify('Caja abierta');
-    } catch (err) {
-      onNotify(errorMessage(err), 'error');
-    }
-  };
-
-  return (
-    <Panel className="p-5 sm:p-6">
-      <h2 className="text-xl font-extrabold text-ink">La caja está cerrada</h2>
-      <p className="mt-1 text-sm text-ink-muted">
-        Cuenta el dinero que dejas para dar cambio y abre el día.
-      </p>
-      <form onSubmit={(e) => void open(e)} className="mt-5 flex flex-wrap items-end gap-3">
-        <Field label="Dinero para cambio" className="w-52">
-          <input
-            type="text"
-            inputMode="decimal"
-            autoFocus
-            value={opening}
-            onChange={(e) => setOpening(e.target.value)}
-            placeholder="1500"
-            className="field-control numerals text-3xl font-bold"
-          />
-        </Field>
-        <Field label="¿Quién abre?" className="min-w-40 flex-1">
-          <select
-            value={workerId}
-            onChange={(e) => setWorkerId(e.target.value)}
-            className="field-control min-h-13"
-          >
-            {workers.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button type="submit" variant="primary" size="lg" disabled={cents === null}>
-          Abrir caja
-        </Button>
-      </form>
     </Panel>
   );
 }

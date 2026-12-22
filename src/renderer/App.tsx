@@ -240,6 +240,7 @@ export function App(): React.JSX.Element {
               sales={data.sales}
               workers={data.workers}
               activeCart={activeCart}
+              openAccounts={data.carts.filter((c) => c.items.length > 0).map((c) => c.workerName)}
               business={data.business}
               onSwitchToSales={() => go({ tab: 'sales' })}
               {...shared}

@@ -17,7 +17,7 @@
 
   --color-ink: #10243a;
   --color-ink-muted: #4d6175;
-  --color-ink-faint: #7a8c9d;
+  --color-ink-faint: #5b6e82;
 
   --color-cobalt: #1d47a1;
   --color-cobalt-strong: #163a86;
@@ -138,7 +138,7 @@
   }
 
   .field-control::placeholder {
-    color: var(--color-ink-faint);
+    color: #7a8c9d; /* lighter than text, so an example never looks typed in */
   }
 
   .kbd {
