@@ -77,7 +77,7 @@ export function SalesPage({
   const [overrideItem, setOverrideItem] = useState<CartItemDto | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const { run, setLine, flashToken } = useCartActions(carts, activeCart, onRefresh, onNotify);
+  const { run, setLine, removeLine, flashToken } = useCartActions(carts, activeCart, onRefresh, onNotify);
 
   const modalOpen = Boolean(weighTarget || overrideItem || checkoutOpen || receipt);
 
@@ -231,7 +231,7 @@ export function SalesPage({
           if (prod) void setLine(prod, qty, item.presentationId, 'replace');
         }}
         onEditLinePrice={setOverrideItem}
-        onRemoveItem={(itemId) => void run(() => posClient.removeCartItem(itemId))}
+        onRemoveItem={removeLine}
         onClearCart={() => void run(() => posClient.clearCart(activeCart.id))}
         onOpenCheckout={openCheckout}
       />

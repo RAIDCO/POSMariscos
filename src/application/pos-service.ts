@@ -1,7 +1,13 @@
 import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
-import type { ClockPort, PinPort, PosRepositoryPort, ReceiptPrinterPort } from './ports';
+import type {
+  ClockPort,
+  PinPort,
+  PosRepositoryPort,
+  ReceiptPrinterPort,
+  RemovedCartLine,
+} from './ports';
 import { PinAuthorizationError, PinGuard } from './pin-guard';
 import type { DateRangeInput } from './store-types';
 import type {
@@ -35,6 +41,7 @@ export { PinAuthorizationError };
 
 export class PosService {
   private readonly pinGuard: PinGuard;
+  private lastRemovedLine: RemovedCartLine | null = null;
 
   constructor(
     private readonly repo: PosRepositoryPort,
@@ -131,7 +138,17 @@ export class PosService {
     this.requirePin(pin, 'cart_line_price_override', workerId, 'cart_item', cartItemId);
     return this.repo.setCartItemPriceOverride(cartItemId, unitPriceOverrideCents, workerId, this.clock.nowIso());
   }
-  removeCartItem(cartItemId: string): CartDto { return this.repo.removeCartItem(cartItemId, this.clock.nowIso()); }
+  removeCartItem(cartItemId: string): CartDto {
+    this.lastRemovedLine = this.repo.getCartLine(cartItemId);
+    return this.repo.removeCartItem(cartItemId, this.clock.nowIso());
+  }
+  /** Only the last removed line, and only once. Its special price already had the PIN. */
+  undoRemoveCartItem(cartItemId: string): CartDto {
+    const line = this.lastRemovedLine;
+    if (line?.id !== cartItemId) throw new Error('Nothing to undo');
+    this.lastRemovedLine = null;
+    return this.repo.restoreCartLine(line, this.clock.nowIso());
+  }
   clearCart(cartId: string): CartDto { return this.repo.clearCart(cartId, this.clock.nowIso()); }
 
   async completeSale(

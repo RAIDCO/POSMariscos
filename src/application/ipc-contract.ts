@@ -82,6 +82,7 @@ export interface PosApi {
     pin: string,
   ): Promise<CartDto>;
   removeCartItem(cartItemId: string): Promise<CartDto>;
+  undoRemoveCartItem(cartItemId: string): Promise<CartDto>;
   clearCart(cartId: string): Promise<CartDto>;
 
   // Sales

@@ -25,7 +25,7 @@ interface WorkerCartPanelProps {
   onEditLineQty: (item: CartItemDto) => void;
   onSetLineQty: (item: CartItemDto, qtyMilli: number) => void;
   onEditLinePrice: (item: CartItemDto) => void;
-  onRemoveItem: (cartItemId: string) => void;
+  onRemoveItem: (item: CartItemDto) => void;
   onClearCart: () => void;
   onOpenCheckout: () => void;
 }
@@ -122,7 +122,7 @@ export function WorkerCartPanel(props: WorkerCartPanelProps): React.JSX.Element 
                       onEditQty={() => props.onEditLineQty(item)}
                       onSetQty={(qty) => props.onSetLineQty(item, qty)}
                       onEditPrice={() => props.onEditLinePrice(item)}
-                      onRemove={() => props.onRemoveItem(item.id)}
+                      onRemove={() => props.onRemoveItem(item)}
                     />
                   );
                 })}

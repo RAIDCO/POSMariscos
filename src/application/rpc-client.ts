@@ -17,6 +17,7 @@ const METHODS: Record<keyof PosRequests, true> = {
   upsertCartItem: true,
   setCartItemPriceOverride: true,
   removeCartItem: true,
+  undoRemoveCartItem: true,
   clearCart: true,
   completeSale: true,
   voidSale: true,

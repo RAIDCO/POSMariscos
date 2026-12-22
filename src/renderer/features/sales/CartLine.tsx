@@ -1,10 +1,14 @@
 import React from 'react';
-import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { CartItemDto, ProductDto } from '../../../application/types';
 import { formatMxn, formatQty } from '../../../domain/format';
 import { MILLI_PER_UNIT } from '../../../domain/money';
 import { ProductPicture } from '../../components/products/ProductPicture';
 import { IconButton } from '../../components/ui/controls';
+
+/** What can be tapped to change it looks the same: the amount and the price. */
+const CHANGEABLE =
+  'min-h-[44px] rounded-lg border border-line bg-surface px-2.5 font-bold whitespace-nowrap tabular-nums transition-colors hover:border-cobalt hover:text-cobalt';
 
 export function CartLine({
   item,
@@ -61,7 +65,7 @@ export function CartLine({
               type="button"
               onClick={onEditQty}
               title="Cambiar el peso o la cantidad"
-              className="min-h-9 rounded-lg bg-sunk px-2.5 font-bold text-ink tabular-nums transition-colors hover:bg-cobalt-wash hover:text-cobalt"
+              className={`${CHANGEABLE} text-ink`}
             >
               {formatQty(item.qtyMilli, item.baseUnit)}
             </button>
@@ -75,20 +79,24 @@ export function CartLine({
                 <Plus className="h-4 w-4" />
               </IconButton>
             )}
-            <span
-              className={`ml-1 whitespace-nowrap tabular-nums ${special ? 'font-bold text-mango' : 'text-ink-muted'}`}
+            <button
+              type="button"
+              onClick={onEditPrice}
+              title="Precio especial (pide PIN)"
+              className={`${CHANGEABLE} ${special ? 'text-mango' : 'text-ink-muted'}`}
             >
-              a {formatMxn(item.effectiveUnitPriceCents)}
-            </span>
+              <span className="font-normal">a </span>
+              {formatMxn(item.effectiveUnitPriceCents)}
+            </button>
           </div>
-          <div className="flex">
-            <IconButton label="Precio especial (pide PIN)" onClick={onEditPrice}>
-              <Tag className="h-4 w-4" />
-            </IconButton>
-            <IconButton label={`Quitar ${item.productName}`} tone="danger" onClick={onRemove}>
-              <Trash2 className="h-4 w-4" />
-            </IconButton>
-          </div>
+          <IconButton
+            label={`Quitar ${item.productName}`}
+            tone="danger"
+            className="-mr-2"
+            onClick={onRemove}
+          >
+            <Trash2 className="h-5 w-5" />
+          </IconButton>
         </div>
 
         {exceedsStock && (

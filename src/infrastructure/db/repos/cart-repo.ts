@@ -1,3 +1,4 @@
+import type { RemovedCartLine } from '../../../application/ports';
 import type { CartDto, CartItemDto } from '../../../application/types';
 import type { BaseUnit } from '../../../domain/format';
 import { assertInt, lineTotal, type Cents, type Milli } from '../../../domain/money';
@@ -241,6 +242,36 @@ export function removeCartItem(ctx: DbContext, cartItemId: string, nowIso: strin
   ctx.db.prepare('DELETE FROM cart_items WHERE id = ?').run(cartItemId);
   ctx.db.prepare('UPDATE carts SET updated_at = ? WHERE id = ?').run(nowIso, row.cart_id);
   return getCartDto(ctx, row.cart_id);
+}
+
+/** The line exactly as stored, to be able to put it back. */
+export function getCartLine(ctx: DbContext, cartItemId: string): RemovedCartLine | null {
+  const row = ctx.db
+    .prepare(
+      `SELECT id, cart_id AS cartId, product_id AS productId, presentation_id AS presentationId,
+              qty_milli AS qtyMilli, unit_price_override_cents AS unitPriceOverrideCents
+       FROM cart_items WHERE id = ?`,
+    )
+    .get(cartItemId) as RemovedCartLine | undefined;
+  return row ?? null;
+}
+
+/** Puts a removed line back with its price. If the product was added again meanwhile, it adds up. */
+export function restoreCartLine(ctx: DbContext, line: RemovedCartLine, nowIso: string): CartDto {
+  const same = getCartDto(ctx, line.cartId).items.find(
+    (i) => i.productId === line.productId && i.presentationId === line.presentationId,
+  );
+  if (same) {
+    const qtyMilli = same.qtyMilli + line.qtyMilli;
+    return upsertCartItem(ctx, line.cartId, line.productId, line.presentationId, qtyMilli, nowIso);
+  }
+  ctx.db
+    .prepare(
+      `INSERT INTO cart_items (id, cart_id, product_id, presentation_id, qty_milli, unit_price_override_cents)
+       VALUES (@id, @cartId, @productId, @presentationId, @qtyMilli, @unitPriceOverrideCents)`,
+    )
+    .run(line);
+  return getCartDto(ctx, line.cartId);
 }
 
 export function clearCart(ctx: DbContext, cartId: string, nowIso: string): CartDto {

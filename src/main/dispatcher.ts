@@ -150,6 +150,10 @@ export async function dispatchPosMethod(
       const [cartItemId] = z.tuple([id]).parse(rawArgs);
       return service.removeCartItem(cartItemId);
     }
+    case 'undoRemoveCartItem': {
+      const [cartItemId] = z.tuple([id]).parse(rawArgs);
+      return service.undoRemoveCartItem(cartItemId);
+    }
     case 'clearCart': {
       const [cartId] = z.tuple([id]).parse(rawArgs);
       return service.clearCart(cartId);

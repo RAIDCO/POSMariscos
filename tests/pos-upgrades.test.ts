@@ -124,6 +124,22 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(service.updateOrderStatus(order.id, 'pending').status).toBe('pending');
   });
 
+  it('puts back the last removed line once, with the special price that already had the PIN', () => {
+    const { service, worker, cart, shrimp } = createUpgradeTestContext();
+    const line = service.upsertCartItem(cart.id, shrimp.id, null, 1500).items[0]!;
+    service.setCartItemPriceOverride(line.id, 20000, worker.id, '1234');
+    expect(service.removeCartItem(line.id).items).toHaveLength(0);
+    expect(service.undoRemoveCartItem(line.id).items[0]).toMatchObject({
+      qtyMilli: 1500,
+      unitPriceOverrideCents: 20000,
+    });
+    expect(() => service.undoRemoveCartItem(line.id)).toThrow('Nothing to undo');
+
+    service.removeCartItem(line.id);
+    service.upsertCartItem(cart.id, shrimp.id, null, 1000);
+    expect(service.undoRemoveCartItem(line.id).items.map((i) => i.qtyMilli)).toEqual([2500]);
+  });
+
   it('tracks card (Mercado Pago) payments separately from drawer cash in cash cuts and formats cut ticket', async () => {
     const { service, worker, cart, shrimp, advanceMs } = createUpgradeTestContext();
     const cut = service.openCashCut(worker.id, 150000); // $1,500 opening cash

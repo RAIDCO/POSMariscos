@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { PosBootstrapData } from '../application/ipc-contract';
 import { resolveBarcodeScanRouting } from '../domain/hardware';
 import { posClient } from './api';
@@ -13,6 +12,7 @@ import {
 import { NavRail } from './components/layout/NavRail';
 import { Button } from './components/ui/controls';
 import { TileMark } from './components/ui/TileMark';
+import { Toast, type ToastMessage } from './components/ui/Toast';
 import { errorMessage } from './error-messages';
 import { CashPage } from './features/cash/CashPage';
 import { FiadoPage } from './features/fiado/FiadoPage';
@@ -33,21 +33,12 @@ export function App(): React.JSX.Element {
     id: string;
     nonce: number;
   } | null>(null);
-  const [toast, setToast] = useState<{
-    msg: string;
-    kind: 'success' | 'error';
-    id: number;
-  } | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const notify = useCallback<Notify>((msg, kind = 'success') => {
-    setToast({ msg, kind, id: Date.now() });
+  const notify = useCallback<Notify>((msg, kind = 'success', action) => {
+    setToast({ msg, kind, id: Date.now(), action });
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.kind === 'error' ? 6500 : 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
+  const closeToast = useCallback(() => setToast(null), []);
 
   const refresh = useCallback(async () => {
     try {
@@ -270,27 +261,7 @@ export function App(): React.JSX.Element {
           )}
         </main>
 
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-3 bottom-20 z-[60] flex justify-center md:inset-x-auto md:bottom-5 md:left-[124px]"
-        >
-          {toast && (
-            <div
-              key={toast.id}
-              role={toast.kind === 'error' ? 'alert' : 'status'}
-              className={`toast-enter flex max-w-md items-start gap-2.5 rounded-xl px-4 py-3 font-bold text-white shadow-[0_12px_32px_-8px_rgba(16,36,58,0.35)] ${
-                toast.kind === 'error' ? 'bg-chile' : 'bg-ink'
-              }`}
-            >
-              {toast.kind === 'error' ? (
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-limon-wash" />
-              )}
-              <span className="break-words">{toast.msg}</span>
-            </div>
-          )}
-        </div>
+        <Toast toast={toast} onClose={closeToast} />
       </div>
     </HardwareProvider>
   );

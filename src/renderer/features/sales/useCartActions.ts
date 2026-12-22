@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CartDto, ProductDto } from '../../../application/types';
+import type { CartDto, CartItemDto, ProductDto } from '../../../application/types';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
 import { errorMessage } from '../../error-messages';
@@ -72,5 +72,19 @@ export function useCartActions(
     [cartId, run],
   );
 
-  return { run, setLine, flashToken };
+  /** Goes away at once and can be brought back, so nobody has to confirm every time. */
+  const removeLine = useCallback(
+    (item: CartItemDto) => {
+      void run(() => posClient.removeCartItem(item.id)).then((removed) => {
+        if (!removed) return;
+        onNotify(`Quitaste ${item.productName}`, 'success', {
+          label: 'Deshacer',
+          run: () => void run(() => posClient.undoRemoveCartItem(item.id)),
+        });
+      });
+    },
+    [run, onNotify],
+  );
+
+  return { run, setLine, removeLine, flashToken };
 }

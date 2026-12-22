@@ -66,6 +66,15 @@ export interface ReceiptPrinterPort {
   getStatus(): 'ready' | 'simulated' | 'error';
 }
 
+export interface RemovedCartLine {
+  id: string;
+  cartId: string;
+  productId: string;
+  presentationId: string | null;
+  qtyMilli: Milli;
+  unitPriceOverrideCents: Cents | null;
+}
+
 export interface PosRepositoryPort {
   // Terminal & Workers
   getTerminalInfo(): { id: string; name: string };
@@ -112,6 +121,8 @@ export interface PosRepositoryPort {
     nowIso: string,
   ): CartDto;
   removeCartItem(cartItemId: string, nowIso: string): CartDto;
+  getCartLine(cartItemId: string): RemovedCartLine | null;
+  restoreCartLine(line: RemovedCartLine, nowIso: string): CartDto;
   clearCart(cartId: string, nowIso: string): CartDto;
 
   // Sales

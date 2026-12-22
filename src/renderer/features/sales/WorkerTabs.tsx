@@ -73,10 +73,10 @@ export function WorkerTabs({
             role="tab"
             aria-selected={active}
             onClick={() => onSelectCart(cart.id)}
-            className={`relative flex min-w-0 shrink-0 items-center gap-1.5 rounded-t-xl px-3.5 text-sm font-bold transition-colors ${
+            className={`relative flex min-w-0 shrink-0 items-center gap-1.5 min-h-[46px] rounded-t-xl px-3.5 text-sm font-bold transition-colors ${
               active
-                ? 'z-10 border border-b-0 border-line bg-surface py-3 text-ink'
-                : 'py-2.5 text-ink-muted hover:bg-sunk hover:text-ink'
+                ? 'z-10 border border-b-0 border-line bg-surface text-ink'
+                : 'text-ink-muted hover:bg-sunk hover:text-ink'
             }`}
           >
             {active && (
@@ -101,7 +101,7 @@ export function WorkerTabs({
         onClick={() => setAdding(true)}
         aria-label="Abrir otra cuenta para alguien más"
         title="Abrir otra cuenta"
-        className="mb-1 ml-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-sunk hover:text-ink"
+        className="ml-0.5 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-sunk hover:text-ink"
       >
         <Plus className="h-4 w-4" />
       </button>

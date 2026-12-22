@@ -36,4 +36,9 @@ export function toScreenContext(nav: NavigationState): ActivePosScreenContext {
   return { tab: nav.tab, subTab: nav[nav.tab] } as ActivePosScreenContext;
 }
 
-export type Notify = (msg: string, kind?: 'success' | 'error') => void;
+export interface NotifyAction {
+  label: string;
+  run: () => void;
+}
+
+export type Notify = (msg: string, kind?: 'success' | 'error', action?: NotifyAction) => void;

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { IdGenPort, PosRepositoryPort } from '../../application/ports';
+import type { IdGenPort, PosRepositoryPort, RemovedCartLine } from '../../application/ports';
 import type { DateRangeInput } from '../../application/store-types';
 import type {
   AdjustInventoryInput,
@@ -141,6 +141,12 @@ export class SqlitePosRepository implements PosRepositoryPort {
   }
   removeCartItem(cartItemId: string, nowIso: string): CartDto {
     return cartRepo.removeCartItem(this.ctx, cartItemId, nowIso);
+  }
+  getCartLine(cartItemId: string): RemovedCartLine | null {
+    return cartRepo.getCartLine(this.ctx, cartItemId);
+  }
+  restoreCartLine(line: RemovedCartLine, nowIso: string): CartDto {
+    return cartRepo.restoreCartLine(this.ctx, line, nowIso);
   }
   clearCart(cartId: string, nowIso: string): CartDto {
     return cartRepo.clearCart(this.ctx, cartId, nowIso);

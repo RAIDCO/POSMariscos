@@ -26,7 +26,6 @@ export function ProductTile({
   const isKg = product.baseUnit === 'kg';
   const price = priceList === 'wholesale' ? product.wholesalePriceCents : product.retailPriceCents;
   const outOfStock = product.stockMilli <= 0;
-  const packed = product.presentations.find((pr) => pr.qtyMilli !== null) ?? null;
   const quick: {
     label: string;
     milli: number;
@@ -40,12 +39,10 @@ export function ProductTile({
         { label: '1 pza', milli: 1000, presentationId: null },
         { label: '5 pzas', milli: 5000, presentationId: null },
       ];
-  if (packed) {
-    quick.push({
-      label: shortName(packed.name),
-      milli: packed.qtyMilli ?? 0,
-      presentationId: packed.id,
-    });
+  // The product's own size, unless it says the same as a button that is already there.
+  for (const { id, name, qtyMilli } of product.presentations) {
+    if (qtyMilli === null || quick.length > 2 || quick.some((q) => q.milli === qtyMilli)) continue;
+    quick.push({ label: shortName(name), milli: qtyMilli, presentationId: id });
   }
 
   return (
@@ -92,7 +89,7 @@ export function ProductTile({
         )}
       </button>
 
-      <div className="flex border-t border-line">
+      <div className="flex border-t border-line bg-hielo">
         {outOfStock ? (
           <QuickButton onClick={() => onRestock(product.id)}>Registrar compra</QuickButton>
         ) : (
@@ -118,7 +115,7 @@ function QuickButton({
   return (
     <button
       type="button"
-      className="min-h-11 min-w-0 flex-1 border-l border-line px-1.5 text-[13px] leading-tight font-bold text-balance text-ink transition-colors first:border-l-0 hover:bg-cobalt-wash hover:text-cobalt active:bg-cobalt active:text-white"
+      className="min-h-[48px] min-w-0 flex-1 border-l border-line px-1.5 text-[13px] leading-tight font-bold text-balance text-ink transition-colors first:border-l-0 hover:bg-cobalt-wash hover:text-cobalt active:bg-cobalt active:text-white"
       {...rest}
     >
       {children}

@@ -95,6 +95,10 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
       'Esa es la llave secreta y abre toda la base de datos. Usa la que dice publishable (o anon).',
   },
   {
+    match: /Nothing to undo/i,
+    message: () => 'Eso ya no se puede deshacer. Vuelve a agregar el producto.',
+  },
+  {
     match: /No printer configured|printer disconnected/i,
     message: () => 'No hay impresora. Elígela en Ajustes, Equipo.',
   },

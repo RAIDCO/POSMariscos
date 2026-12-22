@@ -15,9 +15,9 @@ const VARIANT: Record<ButtonVariant, string> = {
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: 'min-h-8 gap-1.5 rounded-lg px-2.5 text-[13px]',
-  md: 'min-h-10 gap-2 rounded-[10px] px-4 text-sm',
-  lg: 'min-h-13 gap-2.5 rounded-xl px-5 text-base',
+  sm: 'min-h-[36px] gap-1.5 rounded-lg px-2.5 text-[13px]',
+  md: 'min-h-[44px] gap-2 rounded-[10px] px-4 text-sm',
+  lg: 'min-h-[54px] gap-2.5 rounded-xl px-5 text-base',
 };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -58,7 +58,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors ${
+      className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors ${
         tone === 'danger' ? 'hover:bg-chile-wash hover:text-chile' : 'hover:bg-sunk hover:text-ink'
       } ${className}`}
       {...rest}
@@ -119,7 +119,7 @@ export function ChoiceChip({
     <button
       type="button"
       aria-pressed={selected}
-      className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold transition-colors ${
+      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold transition-colors ${
         selected
           ? 'border-cobalt bg-cobalt-wash text-cobalt'
           : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
@@ -190,7 +190,7 @@ export function SegmentedControl<T extends string>({
             disabled={opt.disabled}
             onClick={() => onChange(opt.value)}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-[7px] font-bold whitespace-nowrap transition-colors disabled:opacity-40 ${
-              size === 'sm' ? 'min-h-7 px-2.5 text-[13px]' : 'min-h-9 px-3.5 text-sm'
+              size === 'sm' ? 'min-h-[32px] px-2.5 text-[13px]' : 'min-h-[40px] px-3.5 text-sm'
             } ${
               active
                 ? 'bg-surface text-cobalt shadow-[0_1px_2px_rgba(16,36,58,0.12)]'

@@ -42,7 +42,7 @@ export function NumPad({
           onClick={() => onChange(pressKey(value, key, fresh, maxDecimals))}
           aria-label={key === '⌫' ? 'Borrar' : key === '.' ? 'Punto' : key}
           disabled={key === '.' && maxDecimals === 0}
-          className="numerals flex min-h-13 items-center justify-center rounded-xl bg-sunk text-[28px] font-bold text-ink transition-colors select-none hover:bg-line active:bg-cobalt active:text-white disabled:opacity-30"
+          className="numerals flex min-h-[54px] items-center justify-center rounded-xl bg-sunk text-[28px] font-bold text-ink transition-colors select-none hover:bg-line active:bg-cobalt active:text-white disabled:opacity-30"
         >
           {key === '⌫' ? <Delete className="h-6 w-6" /> : key}
         </button>
