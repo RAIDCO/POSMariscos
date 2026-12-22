@@ -86,6 +86,32 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(reloaded.totalCents).toBe(42000);
   });
 
+  it('cancel and redo keeps the price that was agreed for each line', async () => {
+    const { service, worker, cart, shrimp } = createUpgradeTestContext();
+    const line = service.upsertCartItem(cart.id, shrimp.id, null, 1000).items[0]!;
+    service.setCartItemPriceOverride(line.id, 20000, worker.id, '1234'); // $200 instead of $240
+    const { sale } = await service.completeSale({
+      cartId: cart.id,
+      payments: [{ method: 'cash', amountCents: 20000 }],
+    });
+    const input = { saleId: sale.id, reason: 'Peso', workerId: worker.id, pin: '1234', targetCartId: cart.id };
+    const { cart: reloaded } = service.voidAndReloadSaleToCart(input);
+    expect(reloaded.items[0]).toMatchObject({ unitPriceOverrideCents: 20000, effectiveUnitPriceCents: 20000 });
+    expect(reloaded.totalCents).toBe(20000);
+  });
+
+  it('cancel and redo does everything or nothing', async () => {
+    const { service, worker, cart, shrimp } = createUpgradeTestContext();
+    service.upsertCartItem(cart.id, shrimp.id, null, 1000);
+    const { sale } = await service.completeSale({
+      cartId: cart.id,
+      payments: [{ method: 'cash', amountCents: 24000 }],
+    });
+    const input = { saleId: sale.id, reason: 'Peso', workerId: worker.id, pin: '1234' };
+    expect(() => service.voidAndReloadSaleToCart({ ...input, targetCartId: 'no-existe' })).toThrow();
+    expect(service.listSales()[0]?.status).toBe('completed');
+  });
+
   it('tracks card (Mercado Pago) payments separately from drawer cash in cash cuts and formats cut ticket', async () => {
     const { service, worker, cart, shrimp, advanceMs } = createUpgradeTestContext();
     const cut = service.openCashCut(worker.id, 150000); // $1,500 opening cash

@@ -125,6 +125,10 @@ export interface PosRepositoryPort {
     workerId: string,
     nowIso: string,
   ): SaleDto;
+  voidSaleIntoCart(
+    input: { saleId: string; reason: string; workerId: string; targetCartId: string },
+    nowIso: string,
+  ): { voidedSale: SaleDto; cart: CartDto };
   listSales(limit?: number): SaleDto[];
   listSalesInRange(fromIso: string, toIso: string): SaleDto[];
   getSaleById(saleId: string): SaleDto | null;

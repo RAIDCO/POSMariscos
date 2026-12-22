@@ -167,19 +167,8 @@ export class PosService {
   voidAndReloadSaleToCart(
     input: VoidSaleInput & { targetCartId: string },
   ): { voidedSale: SaleDto; cart: CartDto } {
-    const existing = this.repo.getSaleById(input.saleId);
-    if (!existing) throw new Error(`Sale ${input.saleId} not found`);
-    const voidedSale = this.voidSale(input);
-    const nowIso = this.clock.nowIso();
-    let cart = this.repo.clearCart(input.targetCartId, nowIso);
-    if (existing.customerId) {
-      cart = this.repo.setCartCustomer(input.targetCartId, existing.customerId, nowIso);
-    }
-    cart = this.repo.setCartPriceList(input.targetCartId, existing.priceList, nowIso);
-    for (const item of existing.items) {
-      cart = this.repo.upsertCartItem(input.targetCartId, item.productId, item.presentationId, item.qtyMilli, nowIso);
-    }
-    return { voidedSale, cart };
+    this.requirePin(input.pin, 'void_sale', input.workerId, 'sale', input.saleId);
+    return this.repo.voidSaleIntoCart(input, this.clock.nowIso());
   }
 
   async reprintSaleTicket(saleId: string): Promise<PrintResultDto> {

@@ -37,6 +37,7 @@ import * as fiadoOrdersRepo from './repos/fiado-orders-repo';
 import * as inventoryRepo from './repos/inventory-repo';
 import * as outboxHelper from './repos/outbox-audit-helper';
 import { getProfitReport } from './repos/profit-repo';
+import { voidSaleIntoCart } from './repos/redo-sale-repo';
 import * as salesRepo from './repos/sales-repo';
 
 export class SqlitePosRepository implements PosRepositoryPort {
@@ -150,6 +151,12 @@ export class SqlitePosRepository implements PosRepositoryPort {
   }
   voidSaleTransaction(saleId: string, reason: string, workerId: string, nowIso: string): SaleDto {
     return salesRepo.voidSaleTransaction(this.ctx, saleId, reason, workerId, nowIso);
+  }
+  voidSaleIntoCart(
+    input: { saleId: string; reason: string; workerId: string; targetCartId: string },
+    nowIso: string,
+  ): { voidedSale: SaleDto; cart: CartDto } {
+    return voidSaleIntoCart(this.ctx, input, nowIso);
   }
   listSales(limit?: number): SaleDto[] {
     return salesRepo.listSales(this.ctx, limit);
