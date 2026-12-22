@@ -8,6 +8,7 @@ import {
   resolveDefaultDbPaths,
   type PosRuntime,
 } from './src/main/dispatcher';
+import { startAutoSync } from './src/main/auto-sync';
 
 function posSqliteDevPlugin(): Plugin {
   let runtime: PosRuntime | null = null;
@@ -26,6 +27,7 @@ function posSqliteDevPlugin(): Plugin {
           if (!runtime) {
             const { dbPath, backupDir } = resolveDefaultDbPaths(process.cwd());
             runtime = createPosRuntime(dbPath, backupDir);
+            startAutoSync(runtime);
           }
 
           let body = '';
@@ -56,6 +58,9 @@ function posSqliteDevPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
+  // The screens use no environment variables, and a database password kept in .env must never
+  // reach them. On Windows, a file named .ENV also made Vite restart without end.
+  envDir: false,
   plugins: [react(), tailwindcss(), posSqliteDevPlugin()],
   build: {
     outDir: 'dist',

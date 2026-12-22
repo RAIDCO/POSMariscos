@@ -17,12 +17,14 @@ npm.cmd run electron:start
 ```
 
 ## 2. PIN de Encargado
-- **PIN inicial por defecto:** `1234`
+- **PIN inicial por defecto:** `1234`. Cámbialo en **Ajustes, Negocio** antes de abrir.
 - **Acciones que NO piden PIN:** Vender en cualquiera de las pestañas de trabajadores (`Mari`, `Don Pepe`, `Juan`, `Caja 4`) y registrar salidas rápidas de inventario **"Para Casa / Comida"** (`home_use`).
 - **Acciones que SÍ piden PIN:**
   - Cancelar o corregir una venta cerrada
   - Cambiar el precio unitario de una línea en el carrito
   - Ajustes de inventario de conteo físico (`count_fix`) o mermas mayores a 5 kg
+  - Cambiar el precio de un producto o quitarlo
+  - Conectar la nube y borrar los datos de ejemplo
   - Ver el reporte de costos, merma y utilidad real
   - Ajustar manualmente el saldo de Fiado de un cliente
   - Cambio masivo de precios del día (Menudeo y Mayoreo)
@@ -31,6 +33,23 @@ npm.cmd run electron:start
 ## 3. Respaldo y Recuperación ante Cortes de Luz
 - La base de datos local SQLite corre en modo **WAL (Write-Ahead Logging)** en `pos-data/mariscos-pos.db`.
 - Si se va la luz a mitad del día, los carritos abiertos de cada trabajador, las ventas cobradas, los lotes de refrigeración y las cuentas de Fiado quedan guardados en disco automáticamente.
-- Para crear un respaldo en caliente sin cerrar la caja: ve a **Corte, Ventas y Utilidad → Respaldos, Nube y Bitácora → Crear Respaldo Local Ahora**.
+- Para crear un respaldo en caliente sin cerrar la caja: ve a **Ajustes, Nube y respaldos, Hacer una copia**.
 - Para restaurar un respaldo en una computadora nueva: reemplaza `pos-data/mariscos-pos.db` con el archivo `mariscos-backup-*.db` más reciente.
+- Antes de actualizar la base a una versión nueva, el programa guarda solo una copia `antes-de-actualizar-*.db`.
+- No dejes `pos-data` dentro de OneDrive en la computadora de la tienda: OneDrive puede copiar la base a medio escribir.
 
+## 4. Conectar y probar el equipo
+Todo está en **Ajustes, Equipo**. Usa la ventana de escritorio (`npm.cmd run electron:start`): la impresora y el cajón no funcionan desde el navegador.
+1. **Lector:** conéctalo por USB y pasa cualquier producto. El código aparece en la tarjeta.
+2. **Báscula:** préndela, conecta el cable (o el adaptador de serie a USB) y toca **Conectar báscula**. Si no aparece el peso, abre **¿No conecta?**.
+3. **Impresora:** instálala en Windows, elígela, escoge el ancho del papel y toca **Imprimir prueba**.
+4. **Cajón:** va conectado a la impresora. Toca **Abrir cajón**.
+
+Sin equipo se puede practicar con **Practicar sin báscula** y con las lecturas simuladas.
+
+## 5. Nube (Supabase)
+1. Copia `.env.example` como `.env` y pon la dirección de la base de datos. Ese archivo no se sube a git ni lo lee la app.
+2. `npm run cloud:look` enseña qué hay, `npm run cloud:check` dice qué falta y `npm run cloud:push` lo aplica.
+3. En Supabase, en Authentication, crea la cuenta de la tienda. **La primera cuenta es la que puede ver los datos**, así que créala enseguida y luego apaga los registros nuevos.
+4. En **Ajustes, Nube y respaldos**, pon la dirección del proyecto, la llave pública (publishable) y esa cuenta.
+5. Para cambiar tablas: `npm run cloud:new nombre_del_cambio`, escribe el SQL en el archivo nuevo y corre `npm run cloud:push`.

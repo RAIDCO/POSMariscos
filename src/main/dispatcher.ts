@@ -3,15 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
-import type { PrinterConfigDto } from '../application/hardware-types';
 import type { PosBootstrapData } from '../application/ipc-contract';
+import { PinGuard } from '../application/pin-guard';
 import type { ClockPort, IdGenPort, PinPort } from '../application/ports';
 import { PosService } from '../application/pos-service';
+import { StoreService } from '../application/store-service';
 import { configureConnectionAndMigrate } from '../infrastructure/db/migrations';
+import { compactOutbox } from '../infrastructure/db/repos/cloud-sync-repo';
 import { seedMariscosDatabaseIfEmpty } from '../infrastructure/db/seed';
 import { SqlitePosRepository } from '../infrastructure/db/sqlite-repository';
+import { SqliteStoreRepository } from '../infrastructure/db/sqlite-store-repository';
 import { EscPosReceiptPrinter } from '../infrastructure/hardware/printer';
 import { SqlitePinManager } from '../infrastructure/security/pin-manager';
+import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import {
   adjustInventorySchema,
   bulkUpdatePricesSchema,
@@ -19,6 +23,7 @@ import {
   configureCloudSyncSchema,
   configurePrinterSchema,
   createOrderSchema,
+  dateRangeSchema,
   nonFiadoMethodSchema,
   priceListSchema,
   receivePurchaseSchema,
@@ -27,35 +32,22 @@ import {
   voidAndReloadSchema,
   voidSaleSchema,
 } from './rpc-schemas';
+import { loadSavedPrinterConfig, savePrinterConfig } from './printer-settings';
+import { storeRpcMethods } from './rpc-store-methods';
 
 export interface PosRuntime {
   db: Database.Database;
   service: PosService;
+  store: StoreService;
   pinManager: PinPort;
   printer: EscPosReceiptPrinter;
 }
 
-function loadSavedPrinterConfig(db: Database.Database): PrinterConfigDto | null {
-  try {
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('printer_config') as
-      | { value: string }
-      | undefined;
-    if (!row) return null;
-    return configurePrinterSchema.parse(JSON.parse(row.value));
-  } catch {
-    return null;
-  }
-}
-
-function savePrinterConfig(db: Database.Database, config: PrinterConfigDto): void {
-  const nowIso = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO settings (key, value, updated_at) VALUES ('printer_config', ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-  ).run(JSON.stringify(config), nowIso);
-}
-
-export function createPosRuntime(dbPath: string, backupDir?: string | undefined): PosRuntime {
+export function createPosRuntime(
+  dbPath: string,
+  backupDir?: string | undefined,
+  cipher?: SecretCipher | undefined,
+): PosRuntime {
   if (backupDir && !fs.existsSync(backupDir)) {
     fs.mkdirSync(backupDir, { recursive: true });
   }
@@ -71,8 +63,9 @@ export function createPosRuntime(dbPath: string, backupDir?: string | undefined)
   const clock: ClockPort = { nowIso: () => new Date().toISOString(), nowMs: () => Date.now() };
   const idGen: IdGenPort = { nextId: () => randomUUID() };
 
-  configureConnectionAndMigrate(db, clock.nowIso());
-  const repo = new SqlitePosRepository(db, idGen, backupDir);
+  configureConnectionAndMigrate(db, clock.nowIso(), backupDir);
+  const repo = new SqlitePosRepository(db, idGen, backupDir, cipher);
+  const storeRepo = new SqliteStoreRepository(repo.ctx);
   const pinManager = new SqlitePinManager(db, clock, '1234');
   const printer = new EscPosReceiptPrinter(false);
   const savedPrinter = loadSavedPrinterConfig(db);
@@ -80,11 +73,24 @@ export function createPosRuntime(dbPath: string, backupDir?: string | undefined)
 
   const service = new PosService(repo, pinManager, printer, clock);
   seedMariscosDatabaseIfEmpty(db, repo, clock.nowMs());
-  return { db, service, pinManager, printer };
+  compactOutbox(repo.ctx);
+  const store = new StoreService(
+    storeRepo,
+    repo,
+    new PinGuard(repo, pinManager, clock),
+    pinManager,
+    printer,
+    clock,
+  );
+  return { db, service, store, pinManager, printer };
 }
 
-export function buildBootstrapData(service: PosService): PosBootstrapData {
+export function buildBootstrapData({ service, store }: PosRuntime): PosBootstrapData {
   return {
+    fridges: store.listFridges(),
+    stockMovements: store.listStockMovements(300),
+    business: store.getBusinessProfile(),
+    demoData: store.getDemoDataStatus(),
     workers: service.listWorkers(),
     categories: service.listCategories(),
     products: service.listProducts(),
@@ -101,46 +107,51 @@ export function buildBootstrapData(service: PosService): PosBootstrapData {
   };
 }
 
+const id = z.string().min(1);
+
 export async function dispatchPosMethod(
   runtime: PosRuntime,
   method: string,
   rawArgs: unknown[],
 ): Promise<unknown> {
-  const { service, pinManager, db } = runtime;
+  const { service, db } = runtime;
+
+  const storeMethod = Object.hasOwn(storeRpcMethods, method) ? storeRpcMethods[method] : undefined;
+  if (storeMethod) return storeMethod(runtime, rawArgs);
 
   switch (method) {
     case 'bootstrap':
-      return buildBootstrapData(service);
+      return buildBootstrapData(runtime);
     case 'createWorker': {
       const [name] = z.tuple([z.string().min(1).max(60)]).parse(rawArgs);
       return service.createWorker(name);
     }
     case 'setCartPriceList': {
-      const [cartId, priceList] = z.tuple([z.string().min(1), priceListSchema]).parse(rawArgs);
+      const [cartId, priceList] = z.tuple([id, priceListSchema]).parse(rawArgs);
       return service.setCartPriceList(cartId, priceList);
     }
     case 'setCartCustomer': {
-      const [cartId, customerId] = z.tuple([z.string().min(1), z.string().min(1).nullable()]).parse(rawArgs);
+      const [cartId, customerId] = z.tuple([id, id.nullable()]).parse(rawArgs);
       return service.setCartCustomer(cartId, customerId);
     }
     case 'upsertCartItem': {
       const [cartId, productId, presentationId, qtyMilli] = z
-        .tuple([z.string().min(1), z.string().min(1), z.string().min(1).nullable(), z.number().int().positive()])
+        .tuple([id, id, id.nullable(), z.number().int().positive()])
         .parse(rawArgs);
       return service.upsertCartItem(cartId, productId, presentationId, qtyMilli);
     }
     case 'setCartItemPriceOverride': {
       const [cartItemId, unitPriceOverrideCents, workerId, pin] = z
-        .tuple([z.string().min(1), z.number().int().nonnegative().nullable(), z.string().min(1), z.string().min(1)])
+        .tuple([id, z.number().int().nonnegative().nullable(), id, id])
         .parse(rawArgs);
       return service.setCartItemPriceOverride(cartItemId, unitPriceOverrideCents, workerId, pin);
     }
     case 'removeCartItem': {
-      const [cartItemId] = z.tuple([z.string().min(1)]).parse(rawArgs);
+      const [cartItemId] = z.tuple([id]).parse(rawArgs);
       return service.removeCartItem(cartItemId);
     }
     case 'clearCart': {
-      const [cartId] = z.tuple([z.string().min(1)]).parse(rawArgs);
+      const [cartId] = z.tuple([id]).parse(rawArgs);
       return service.clearCart(cartId);
     }
     case 'completeSale': {
@@ -168,7 +179,7 @@ export async function dispatchPosMethod(
       return service.bulkUpdatePrices(input);
     }
     case 'createSupplier': {
-      const [name, phone] = z.tuple([z.string().min(1), z.string().nullable()]).parse(rawArgs);
+      const [name, phone] = z.tuple([id, z.string().nullable()]).parse(rawArgs);
       return service.createSupplier(name, phone);
     }
     case 'receivePurchase': {
@@ -185,18 +196,18 @@ export async function dispatchPosMethod(
       return service.upsertCustomer(input);
     }
     case 'getCustomerLedger': {
-      const [customerId] = z.tuple([z.string().min(1)]).parse(rawArgs);
+      const [customerId] = z.tuple([id]).parse(rawArgs);
       return service.getCustomerLedger(customerId);
     }
     case 'recordFiadoPayment': {
       const [customerId, amountCents, method] = z
-        .tuple([z.string().min(1), z.number().int().positive(), nonFiadoMethodSchema])
+        .tuple([id, z.number().int().positive(), nonFiadoMethodSchema])
         .parse(rawArgs);
       return service.recordFiadoPayment(customerId, amountCents, method);
     }
     case 'adjustFiadoBalance': {
       const [customerId, deltaCents, reason, workerId, pin] = z
-        .tuple([z.string().min(1), z.number().int(), z.string().min(1), z.string().min(1), z.string().min(1)])
+        .tuple([id, z.number().int(), id, id, id])
         .parse(rawArgs);
       return service.adjustFiadoBalance(customerId, deltaCents, reason, workerId, pin);
     }
@@ -206,25 +217,29 @@ export async function dispatchPosMethod(
     }
     case 'updateOrderStatus': {
       const [orderId, status] = z
-        .tuple([z.string().min(1), z.enum(['pending', 'completed', 'cancelled'])])
+        .tuple([id, z.enum(['pending', 'completed', 'cancelled'])])
         .parse(rawArgs);
       return service.updateOrderStatus(orderId, status);
     }
     case 'loadOrderIntoCart': {
-      const [orderId, cartId] = z.tuple([z.string().min(1), z.string().min(1)]).parse(rawArgs);
+      const [orderId, cartId] = z.tuple([id, id]).parse(rawArgs);
       return service.loadOrderIntoCart(orderId, cartId);
     }
     case 'openCashCut': {
-      const [workerId, openingCashCents] = z.tuple([z.string().min(1), z.number().int().nonnegative()]).parse(rawArgs);
+      const [workerId, openingCashCents] = z
+        .tuple([id, z.number().int().nonnegative()])
+        .parse(rawArgs);
       return service.openCashCut(workerId, openingCashCents);
     }
     case 'closeCashCut': {
-      const [cashCutId, countedCashCents] = z.tuple([z.string().min(1), z.number().int().nonnegative()]).parse(rawArgs);
+      const [cashCutId, countedCashCents] = z
+        .tuple([id, z.number().int().nonnegative()])
+        .parse(rawArgs);
       return service.closeCashCut(cashCutId, countedCashCents);
     }
     case 'getProfitReport': {
-      const [pin, workerId] = z.tuple([z.string().min(1), z.string().min(1)]).parse(rawArgs);
-      return service.getProfitReport(pin, workerId);
+      const [pin, workerId, range] = z.tuple([id, id, dateRangeSchema]).parse(rawArgs);
+      return service.getProfitReport(pin, workerId, range);
     }
     case 'createBackup':
       return service.createBackup();
@@ -236,10 +251,6 @@ export async function dispatchPosMethod(
     }
     case 'testCloudConnection':
       return service.testCloudConnection();
-    case 'changeManagerPin': {
-      const [currentPin, newPin] = z.tuple([z.string().min(1), z.string().regex(/^\d{4,8}$/)]).parse(rawArgs);
-      return pinManager.changePin(currentPin, newPin);
-    }
     case 'listPrinters':
       return service.listPrinters();
     case 'getPrinterConfig':
@@ -253,11 +264,11 @@ export async function dispatchPosMethod(
     case 'printTestTicket':
       return service.printTestTicket();
     case 'reprintSaleTicket': {
-      const [saleId] = z.tuple([z.string().min(1)]).parse(rawArgs);
+      const [saleId] = z.tuple([id]).parse(rawArgs);
       return service.reprintSaleTicket(saleId);
     }
     case 'printCashCutTicket': {
-      const [cashCutId] = z.tuple([z.string().min(1)]).parse(rawArgs);
+      const [cashCutId] = z.tuple([id]).parse(rawArgs);
       return service.printCashCutTicket(cashCutId);
     }
     default:
@@ -266,7 +277,8 @@ export async function dispatchPosMethod(
 }
 
 export function resolveDefaultDbPaths(baseDir: string): { dbPath: string; backupDir: string } {
-  const dataDir = path.join(baseDir, 'pos-data');
+  // POS_DATA_DIR lets tests and demos run on a throwaway folder instead of the real store data.
+  const dataDir = process.env['POS_DATA_DIR'] ?? path.join(baseDir, 'pos-data');
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }

@@ -39,7 +39,6 @@ function createTestContext(options?: { printerFails?: boolean }) {
     retailPriceCents: 20000, // $200.00/kg
     wholesalePriceCents: 18000, // $180.00/kg
     minStockMilli: 5000,
-    maxDaysInStock: 4,
     fastKey: true,
   });
 
@@ -59,6 +58,7 @@ function createTestContext(options?: { printerFails?: boolean }) {
   };
 }
 
+// INV-12 (repeating an upload changes nothing) runs against a real Postgres in supabase-cloud.test.ts.
 describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
   it('INV-01 & INV-10: refuses sale when stock is insufficient and never lets batch stock go negative', async () => {
     const { service, cart, product } = createTestContext();
@@ -269,30 +269,6 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
     expect(serialized).not.toContain('0000');
 
     expect(() => db.prepare('DELETE FROM audit_log').run()).toThrow(/append-only/);
-  });
-
-  it('INV-12: applying a sync_outbox row twice leaves cloud replica state identical', async () => {
-    const { db, repo, service, cart, product, clock } = createTestContext();
-    service.receivePurchase({
-      lines: [{ productId: product.id, qtyMilli: 5000, costTotalCents: 75000 }],
-    });
-    service.upsertCartItem(cart.id, product.id, null, 1000);
-    await service.completeSale({
-      cartId: cart.id,
-      payments: [{ method: 'cash', amountCents: 20000 }],
-    });
-
-    const outboxRow = db
-      .prepare('SELECT table_name, record_id, op, payload FROM sync_outbox LIMIT 1')
-      .get() as { table_name: string; record_id: string; op: string; payload: string };
-
-    repo.applyOutboxRowIdempotently(outboxRow, clock.nowIso());
-    const state1 = db.prepare('SELECT * FROM cloud_replica_state').all();
-
-    repo.applyOutboxRowIdempotently(outboxRow, clock.nowIso());
-    const state2 = db.prepare('SELECT * FROM cloud_replica_state').all();
-
-    expect(state2).toEqual(state1);
   });
 
   it('INV-13: ticket printer failure never blocks or loses a sale', async () => {

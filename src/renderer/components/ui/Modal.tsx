@@ -1,4 +1,5 @@
 import React, { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -20,16 +21,14 @@ export function Modal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  // Outside the page's own markup, so a dialog can be opened from inside a form.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 sm:p-6">
       <div
         role="dialog"
@@ -55,10 +54,17 @@ export function Modal({
         </div>
         <div className="px-5 pt-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-export function ModalActions({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="mt-5 flex flex-wrap justify-end gap-2">{children}</div>;
+export function ModalActions({
+  children,
+  className = 'mt-5',
+}: {
+  children: React.ReactNode;
+  className?: string | undefined;
+}): React.JSX.Element {
+  return <div className={`flex flex-wrap justify-end gap-2 ${className}`}>{children}</div>;
 }

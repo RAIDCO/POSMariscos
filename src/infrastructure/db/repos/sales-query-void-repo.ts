@@ -3,7 +3,7 @@ import { fiadoBalance } from '../../../domain/fiado';
 import type { BaseUnit } from '../../../domain/format';
 import type { Cents } from '../../../domain/money';
 import type { PriceList } from '../../../domain/pricing';
-import { type DbContext, enqueueOutbox, recordAudit } from './outbox-audit-helper';
+import { type DbContext, recordAudit } from './outbox-audit-helper';
 
 export function recomputeCustomerFiadoBalance(
   ctx: DbContext,
@@ -130,6 +130,14 @@ export function listSales(ctx: DbContext, limit = 50): SaleDto[] {
   return ids.map((r) => getSaleById(ctx, r.id)).filter((s): s is SaleDto => s !== null);
 }
 
+/** Every sale of a period (a day, usually), newest first. */
+export function listSalesInRange(ctx: DbContext, fromIso: string, toIso: string): SaleDto[] {
+  const ids = ctx.db
+    .prepare('SELECT id FROM sales WHERE created_at >= ? AND created_at < ? ORDER BY folio DESC')
+    .all(fromIso, toIso) as { id: string }[];
+  return ids.map((r) => getSaleById(ctx, r.id)).filter((s): s is SaleDto => s !== null);
+}
+
 export function voidSaleTransaction(
   ctx: DbContext,
   saleId: string,
@@ -211,8 +219,6 @@ export function voidSaleTransaction(
       },
       nowIso,
     });
-
-    enqueueOutbox(ctx, 'sales', saleId, 'VOID', { saleId, reason: reason.trim() }, nowIso);
   });
 
   run();

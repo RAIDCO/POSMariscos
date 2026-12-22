@@ -2,6 +2,13 @@ import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
 import type {
+  BusinessProfileDto,
+  DateRangeInput,
+  DemoDataStatusDto,
+  FridgeDto,
+  StockMovementDto,
+} from './store-types';
+import type {
   AdjustInventoryInput,
   AuditLogDto,
   BatchDto,
@@ -12,6 +19,7 @@ import type {
   CloudConnectionTestResultDto,
   CloudSyncStatusDto,
   CompleteSaleInput,
+  ConfigureCloudSyncInput,
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
@@ -48,8 +56,10 @@ export interface PinPort {
 
 export interface ReceiptPrinterPort {
   printSaleReceipt(sale: SaleDto): Promise<PrintResultDto>;
-  printText?(text: string, title?: string): Promise<PrintResultDto>;
+  printCashCut(cut: CashCutDto): Promise<PrintResultDto>;
   printTestTicket?(terminalName: string): Promise<PrintResultDto>;
+  openCashDrawer?(): Promise<PrintResultDto>;
+  setBusinessProfile?(profile: BusinessProfileDto): void;
   getConfig?(): PrinterConfigDto;
   configure?(config: PrinterConfigDto): void;
   listPrinters?(): Promise<SystemPrinterDto[]>;
@@ -65,8 +75,8 @@ export interface PosRepositoryPort {
   // Categories & Products
   listCategories(): CategoryDto[];
   createCategory(name: string): CategoryDto;
-  listProducts(nowMs: number): ProductDto[];
-  upsertProduct(input: UpsertProductInput, nowIso: string, nowMs: number): ProductDto;
+  listProducts(): ProductDto[];
+  upsertProduct(input: UpsertProductInput, nowIso: string): ProductDto;
   bulkUpdatePrices(
     updates: BulkPriceUpdateInput['updates'],
     workerId: string,
@@ -76,7 +86,7 @@ export interface PosRepositoryPort {
   // Suppliers, Purchases & Batches
   listSuppliers(): SupplierDto[];
   createSupplier(name: string, phone: string | null, nowIso: string): SupplierDto;
-  listActiveBatches(nowMs: number): BatchDto[];
+  listActiveBatches(): BatchDto[];
   receivePurchase(input: ReceivePurchaseInput, nowIso: string): { purchaseId: string; batchIds: string[] };
   adjustInventory(
     input: AdjustInventoryInput,
@@ -116,6 +126,7 @@ export interface PosRepositoryPort {
     nowIso: string,
   ): SaleDto;
   listSales(limit?: number): SaleDto[];
+  listSalesInRange(fromIso: string, toIso: string): SaleDto[];
   getSaleById(saleId: string): SaleDto | null;
 
   // Customers & Fiado
@@ -162,9 +173,13 @@ export interface PosRepositoryPort {
   listCashCuts(): CashCutDto[];
   openCashCut(workerId: string, openingCashCents: Cents, nowIso: string): CashCutDto;
   closeCashCut(cashCutId: string, countedCashCents: Cents, nowIso: string): CashCutDto;
+  addCashMovement(
+    input: { direction: 'in' | 'out'; amountCents: Cents; concept: string; workerId: string },
+    nowIso: string,
+  ): CashCutDto;
 
   // Reports, Audit & Health
-  getProfitReport(): ProfitReportDto;
+  getProfitReport(range?: DateRangeInput): ProfitReportDto;
   listAuditLogs(limit?: number): AuditLogDto[];
   recordAudit(entry: {
     action: string;
@@ -178,11 +193,25 @@ export interface PosRepositoryPort {
   getHealthStatus(printerStatus: 'ready' | 'simulated' | 'error'): HealthStatusDto;
   createBackup(nowIso: string): { backupPath: string; createdAt: string };
   syncPendingOutbox(nowIso: string): Promise<SyncResultDto>;
-  configureCloudSync?(
-    supabaseUrl: string | null,
-    supabaseAnonKey: string | null,
-    workerId: string,
+  configureCloudSync(
+    input: Omit<ConfigureCloudSyncInput, 'pin'>,
     nowIso: string,
   ): CloudSyncStatusDto;
-  testCloudConnection?(): Promise<CloudConnectionTestResultDto>;
+  testCloudConnection(): Promise<CloudConnectionTestResultDto>;
+}
+
+/** How the store is arranged: fridges, people, ticket data, the stock log and sample data. */
+export interface StoreRepositoryPort {
+  listFridges(): FridgeDto[];
+  saveFridge(input: { id?: string | undefined; name: string }, nowIso: string): FridgeDto;
+  archiveFridge(fridgeId: string, nowIso: string): void;
+  setProductFridge(productId: string, fridgeId: string | null, nowIso: string): void;
+  archiveProduct(productId: string, nowIso: string): void;
+  renameWorker(workerId: string, name: string, nowIso: string): void;
+  archiveWorker(workerId: string, nowIso: string): void;
+  getBusinessProfile(): BusinessProfileDto;
+  saveBusinessProfile(profile: BusinessProfileDto, nowIso: string): BusinessProfileDto;
+  listStockMovements(limit: number): StockMovementDto[];
+  getDemoDataStatus(): DemoDataStatusDto;
+  clearDemoData(): void;
 }

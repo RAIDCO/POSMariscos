@@ -99,6 +99,17 @@
     scrollbar-width: none;
   }
 
+  /* LineArt: the glaze under the outline shows only for the open section. */
+  .glaze {
+    fill: transparent;
+    stroke: none;
+    transition: fill 160ms;
+  }
+
+  [data-filled='true'] .glaze {
+    fill: #bcd0f2;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
@@ -186,6 +197,17 @@
   /* The one orchestrated moment: a new ticket line settles in. */
   .line-enter {
     animation: line-enter 260ms ease-out;
+  }
+
+  .toast-enter {
+    animation: toast-enter 180ms ease-out;
+  }
+
+  @keyframes toast-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
 
   @keyframes line-enter {

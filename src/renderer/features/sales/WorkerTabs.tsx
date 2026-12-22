@@ -27,7 +27,10 @@ export function WorkerTabs({
 
   if (adding) {
     return (
-      <form onSubmit={(e) => void handleAdd(e)} className="flex items-center gap-1.5 px-3 pt-3 pb-2">
+      <form
+        onSubmit={(e) => void handleAdd(e)}
+        className="flex items-center gap-1.5 px-3 pt-3 pb-2"
+      >
         <input
           type="text"
           autoFocus
@@ -37,7 +40,10 @@ export function WorkerTabs({
           placeholder="Nombre de quien atiende"
           className="field-control min-w-0 flex-1 py-2"
         />
-        <button type="submit" className="rounded-lg bg-cobalt px-3 py-2 text-sm font-bold text-white">
+        <button
+          type="submit"
+          className="rounded-lg bg-cobalt px-3 py-2 text-sm font-bold text-white"
+        >
           Agregar
         </button>
         <button
@@ -52,7 +58,11 @@ export function WorkerTabs({
   }
 
   return (
-    <div role="tablist" aria-label="Cuentas abiertas" className="scroll-strip flex items-end gap-1 px-3 pt-3">
+    <div
+      role="tablist"
+      aria-label="Cuentas abiertas"
+      className="scroll-strip flex items-end gap-1 px-3 pt-3"
+    >
       {carts.map((cart) => {
         const active = cart.id === activeCartId;
         const count = cart.items.length;
@@ -69,7 +79,9 @@ export function WorkerTabs({
                 : 'py-2.5 text-ink-muted hover:bg-sunk hover:text-ink'
             }`}
           >
-            {active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-cobalt" />}
+            {active && (
+              <span className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-cobalt" />
+            )}
             <span className="truncate">{cart.workerName}</span>
             {count > 0 && (
               <span

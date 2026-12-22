@@ -3,7 +3,7 @@ import type { ProductDto } from '../src/application/types';
 import { parseScaleAsciiFrame } from '../src/domain/hardware';
 import { errorMessage } from '../src/renderer/error-messages';
 import { formatCalendarDate } from '../src/renderer/format-time';
-import { describeAuditAction } from '../src/renderer/features/management/audit-labels';
+import { describeAuditAction } from '../src/renderer/features/settings/audit-labels';
 import { findByBarcode, resolveScanAction } from '../src/renderer/features/sales/barcode-lookup';
 import { evaluateCheckout } from '../src/renderer/features/sales/checkout-payments';
 
@@ -18,15 +18,14 @@ function product(partial: Partial<ProductDto> & Pick<ProductDto, 'id' | 'baseUni
     retailPriceCents: 10000,
     wholesalePriceCents: 9000,
     minStockMilli: 0,
-    maxDaysInStock: null,
     fastKey: false,
     active: true,
     stockMilli: 10000,
-    oldestBatchReceivedAt: null,
-    daysInFridge: null,
-    isAgingAlert: false,
+    fridgeId: null,
+    fridgeName: null,
+    icon: null,
     isLowStockAlert: false,
-    nearestExpiryAt: null,
+    lastEntryAt: null,
     latestCostPerUnitCents: null,
     presentations: [],
     ...partial,

@@ -4,11 +4,10 @@ import type {
   ReceivePurchaseInput,
   SupplierDto,
 } from '../../../application/types';
-import { daysInStock, isAging } from '../../../domain/aging';
 import { allocateFifo, type Batch } from '../../../domain/fifo';
 import type { BaseUnit } from '../../../domain/format';
 import { assertInt, divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
-import { type DbContext, enqueueOutbox, recordAudit } from './outbox-audit-helper';
+import { type DbContext, recordAudit } from './outbox-audit-helper';
 
 interface RawBatchRow {
   id: string;
@@ -19,7 +18,6 @@ interface RawBatchRow {
   presentation_id: string | null;
   presentation_name?: string | null;
   received_at: string;
-  expires_at: string | null;
   initial_qty_milli: number;
   remaining_qty_milli: number;
   cost_total_cents: number;
@@ -44,19 +42,19 @@ export function createSupplier(
   return { id, name: name.trim(), phone };
 }
 
-export function listActiveBatches(ctx: DbContext, nowMs: number): BatchDto[] {
+export function listActiveBatches(ctx: DbContext): BatchDto[] {
   const rows = ctx.db
     .prepare(
-      `SELECT b.id, b.product_id, p.name AS product_name, p.base_unit, p.max_days_in_stock,
+      `SELECT b.id, b.product_id, p.name AS product_name, p.base_unit,
               b.purchase_id, b.presentation_id, pr.name AS presentation_name,
-              b.received_at, b.expires_at, b.initial_qty_milli, b.remaining_qty_milli, b.cost_total_cents
+              b.received_at, b.initial_qty_milli, b.remaining_qty_milli, b.cost_total_cents
        FROM batches b
        JOIN products p ON p.id = b.product_id
        LEFT JOIN presentations pr ON pr.id = b.presentation_id
        WHERE b.remaining_qty_milli > 0
        ORDER BY b.received_at ASC`,
     )
-    .all() as (RawBatchRow & { max_days_in_stock: number | null })[];
+    .all() as RawBatchRow[];
 
   return rows.map((r) => ({
     id: r.id,
@@ -67,13 +65,10 @@ export function listActiveBatches(ctx: DbContext, nowMs: number): BatchDto[] {
     presentationId: r.presentation_id,
     presentationName: r.presentation_name ?? null,
     receivedAt: r.received_at,
-    expiresAt: r.expires_at,
     initialQtyMilli: r.initial_qty_milli,
     remainingQtyMilli: r.remaining_qty_milli,
     costTotalCents: r.cost_total_cents,
     costPerUnitCents: divRoundHalfUp(r.cost_total_cents * MILLI_PER_UNIT, r.initial_qty_milli),
-    daysInStock: daysInStock(r.received_at, nowMs),
-    isAging: isAging(r.received_at, r.max_days_in_stock, nowMs),
   }));
 }
 
@@ -113,9 +108,9 @@ export function receivePurchase(
         .prepare(
           `INSERT INTO batches (
              id, product_id, purchase_id, presentation_id,
-             received_at, expires_at, initial_qty_milli, remaining_qty_milli,
+             received_at, initial_qty_milli, remaining_qty_milli,
              cost_total_cents, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           batchId,
@@ -123,15 +118,12 @@ export function receivePurchase(
           purchaseId,
           l.presentationId ?? null,
           nowIso,
-          l.expiresAt ?? null,
           l.qtyMilli,
           l.qtyMilli,
           l.costTotalCents,
           nowIso,
         );
     }
-
-    enqueueOutbox(ctx, 'purchases', purchaseId, 'UPSERT', { purchaseId, ...input }, nowIso);
   });
 
   run();
@@ -229,9 +221,9 @@ export function adjustInventory(
         .prepare(
           `INSERT INTO batches (
              id, product_id, purchase_id, presentation_id,
-             received_at, expires_at, initial_qty_milli, remaining_qty_milli,
+             received_at, initial_qty_milli, remaining_qty_milli,
              cost_total_cents, updated_at
-           ) VALUES (?, ?, NULL, NULL, ?, NULL, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
         )
         .run(
           batchId,

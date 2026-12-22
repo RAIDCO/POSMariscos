@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import type { CustomerDto, FiadoLedgerEntryDto, WorkerDto } from '../../../application/types';
 import { formatMxn, parsePesosToCents } from '../../../domain/format';
 import { posClient } from '../../api';
-import { Button, Field, SegmentedControl } from '../../components/ui/controls';
+import { Button, Field, PinInput, SegmentedControl } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { formatDateTime } from '../../format-time';
 
 interface CustomerStatementPanelProps {
   customer: CustomerDto;
   ledger: FiadoLedgerEntryDto[];
+  onEdit: () => void;
   workers: WorkerDto[];
   onRefreshLedger: () => Promise<void>;
   onNotify: (msg: string, kind?: 'success' | 'error') => void;
@@ -23,6 +24,7 @@ const KIND_LABEL: Record<FiadoLedgerEntryDto['kind'], string> = {
 export function CustomerStatementPanel({
   customer,
   ledger,
+  onEdit,
   workers,
   onRefreshLedger,
   onNotify,
@@ -53,14 +55,21 @@ export function CustomerStatementPanel({
     try {
       const raw = adjDelta.trim();
       const negative = raw.startsWith('-');
-      const cents = parsePesosToCents(raw.replace(/^[+-]/, '').replace(/[$,]/g, '')) * (negative ? -1 : 1);
-      await posClient.adjustFiadoBalance(customer.id, cents, adjReason.trim() || 'Ajuste manual', workers[0]?.id ?? 'worker', adjPin);
+      const cents =
+        parsePesosToCents(raw.replace(/^[+-]/, '').replace(/[$,]/g, '')) * (negative ? -1 : 1);
+      await posClient.adjustFiadoBalance(
+        customer.id,
+        cents,
+        adjReason.trim() || 'Ajuste manual',
+        workers[0]?.id ?? 'worker',
+        adjPin,
+      );
       setAdjDelta('');
       setAdjReason('');
       setAdjPin('');
       setShowAdjust(false);
       await onRefreshLedger();
-      onNotify('Saldo ajustado. Quedó en la bitácora.');
+      onNotify('Saldo ajustado');
     } catch (err) {
       onNotify(errorMessage(err), 'error');
     }
@@ -76,16 +85,24 @@ export function CustomerStatementPanel({
               {customer.phone ?? 'Sin teléfono'}
               {customer.alwaysWholesale && ', precio de mayoreo siempre'}
             </p>
+            <Button size="sm" variant="ghost" className="mt-1 -ml-2.5" onClick={onEdit}>
+              Cambiar datos
+            </Button>
           </div>
           <div className="text-right">
             <div className="text-sm font-bold text-ink-muted">{owes ? 'Debe' : 'Saldo'}</div>
-            <div className={`numerals text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}>
+            <div
+              className={`numerals text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}
+            >
               {formatMxn(customer.fiadoBalanceCents)}
             </div>
           </div>
         </div>
 
-        <form onSubmit={(e) => void handlePayment(e)} className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4">
+        <form
+          onSubmit={(e) => void handlePayment(e)}
+          className="mt-5 flex flex-wrap items-end gap-3 border-t border-line pt-4"
+        >
           <Field label="Abono" className="w-44">
             <input
               type="text"
@@ -112,9 +129,14 @@ export function CustomerStatementPanel({
             disabled={!owes}
             onClick={() => setPayAmount((customer.fiadoBalanceCents / 100).toFixed(2))}
           >
-            Liquida todo
+            Paga todo
           </Button>
-          <Button type="submit" variant="money" disabled={!owes || payAmount.trim() === ''} className="ml-auto">
+          <Button
+            type="submit"
+            variant="money"
+            disabled={!owes || payAmount.trim() === ''}
+            className="ml-auto"
+          >
             Registrar abono
           </Button>
         </form>
@@ -124,20 +146,37 @@ export function CustomerStatementPanel({
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h3 className="font-extrabold text-ink">Movimientos</h3>
           <Button size="sm" variant="ghost" onClick={() => setShowAdjust((v) => !v)}>
-            {showAdjust ? 'Cerrar ajuste' : 'Ajustar saldo (encargado)'}
+            {showAdjust ? 'Cerrar' : 'Corregir saldo'}
           </Button>
         </div>
 
         {showAdjust && (
-          <form onSubmit={(e) => void handleAdjust(e)} className="flex flex-wrap items-end gap-3 border-b border-line bg-hielo px-5 py-4">
+          <form
+            onSubmit={(e) => void handleAdjust(e)}
+            className="flex flex-wrap items-end gap-3 border-b border-line bg-hielo px-5 py-4"
+          >
             <Field label="Monto" hint="Usa - para descontar." className="w-36">
-              <input type="text" required value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="-50.00" className="field-control" />
+              <input
+                type="text"
+                required
+                value={adjDelta}
+                onChange={(e) => setAdjDelta(e.target.value)}
+                placeholder="-50.00"
+                className="field-control"
+              />
             </Field>
             <Field label="Motivo" className="min-w-48 flex-1">
-              <input type="text" required value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Descuento acordado" className="field-control" />
+              <input
+                type="text"
+                required
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+                placeholder="Descuento acordado"
+                className="field-control"
+              />
             </Field>
             <Field label="PIN del encargado" className="w-32">
-              <input type="password" inputMode="numeric" autoComplete="off" required value={adjPin} onChange={(e) => setAdjPin(e.target.value)} className="field-control tracking-[0.3em]" />
+              <PinInput value={adjPin} onChange={setAdjPin} required />
             </Field>
             <Button type="submit" variant="primary">
               Ajustar
@@ -163,12 +202,20 @@ export function CustomerStatementPanel({
               <tbody>
                 {ledger.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="whitespace-nowrap text-ink-muted">{formatDateTime(entry.createdAt)}</td>
+                    <td className="whitespace-nowrap text-ink-muted">
+                      {formatDateTime(entry.createdAt)}
+                    </td>
                     <td className="font-bold text-ink">{KIND_LABEL[entry.kind]}</td>
                     <td className="text-ink-muted">
-                      {entry.method === 'cash' ? 'Efectivo' : entry.method === 'transfer' ? 'Transferencia' : ''}
+                      {entry.method === 'cash'
+                        ? 'Efectivo'
+                        : entry.method === 'transfer'
+                          ? 'Transferencia'
+                          : ''}
                     </td>
-                    <td className={`num numerals text-xl font-bold ${entry.amountCents > 0 ? 'text-mango' : 'text-limon'}`}>
+                    <td
+                      className={`num numerals text-xl font-bold ${entry.amountCents > 0 ? 'text-mango' : 'text-limon'}`}
+                    >
                       {entry.amountCents > 0 ? '+' : ''}
                       {formatMxn(entry.amountCents)}
                     </td>

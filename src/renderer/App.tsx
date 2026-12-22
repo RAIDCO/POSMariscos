@@ -1,55 +1,45 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type { PosBootstrapData } from '../application/ipc-contract';
-import { type ActivePosScreenContext, resolveBarcodeScanRouting } from '../domain/hardware';
+import { resolveBarcodeScanRouting } from '../domain/hardware';
 import { posClient } from './api';
 import { HardwareProvider } from './components/hardware/HardwareContext';
-import { HardwareStatusModal } from './components/hardware/HardwareStatusModal';
-import { ContextualHeader } from './components/layout/ContextualHeader';
-import type {
-  FiadoSubTab, InventorySubTab, MainTab, ManagementSubTab, OrdersSubTab,
+import {
+  INITIAL_NAVIGATION,
+  type NavigationState,
+  type Notify,
+  toScreenContext,
 } from './components/layout/navigation-types';
-import { SidebarNav } from './components/layout/SidebarNav';
+import { NavRail } from './components/layout/NavRail';
+import { Button } from './components/ui/controls';
 import { TileMark } from './components/ui/TileMark';
 import { errorMessage } from './error-messages';
+import { CashPage } from './features/cash/CashPage';
 import { FiadoPage } from './features/fiado/FiadoPage';
-import { InventoryPage } from './features/inventory/InventoryPage';
-import { ManagementPage } from './features/management/ManagementPage';
+import { type InventoryFocus, InventoryPage } from './features/inventory/InventoryPage';
 import { OrdersPage } from './features/orders/OrdersPage';
 import { findByBarcode } from './features/sales/barcode-lookup';
 import { SalesPage, type ScanRequest } from './features/sales/SalesPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 
 export function App(): React.JSX.Element {
   const [data, setData] = useState<PosBootstrapData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<MainTab>('sales');
+  const [nav, setNav] = useState<NavigationState>(INITIAL_NAVIGATION);
   const [activeCartId, setActiveCartId] = useState<string>('');
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
-  const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() => {
-    try { return localStorage.getItem('pos_sidebar_expanded') === 'true'; } catch { return false; }
-  });
-  const toggleSidebarExpanded = useCallback(() => {
-    setSidebarExpanded((prev) => {
-      const next = !prev;
-      try { localStorage.setItem('pos_sidebar_expanded', String(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
-
-  const [inventorySubTab, setInventorySubTab] = useState<InventorySubTab>('alerts');
-  const [fiadoSubTab, setFiadoSubTab] = useState<FiadoSubTab>('accounts');
-  const [ordersSubTab, setOrdersSubTab] = useState<OrdersSubTab>('list');
-  const [managementSubTab, setManagementSubTab] = useState<ManagementSubTab>('cash_cut');
-
-  const [scannedInventoryProductId, setScannedInventoryProductId] = useState<string>('');
-  const [scannedNewBarcode, setScannedNewBarcode] = useState<string>('');
   const [salesScan, setSalesScan] = useState<ScanRequest | null>(null);
+  const [inventoryFocus, setInventoryFocus] = useState<InventoryFocus | null>(null);
+  const [orderScan, setOrderScan] = useState<{
+    id: string;
+    nonce: number;
+  } | null>(null);
+  const [toast, setToast] = useState<{
+    msg: string;
+    kind: 'success' | 'error';
+    id: number;
+  } | null>(null);
 
-  const [toast, setToast] = useState<{ msg: string; kind: 'success' | 'error'; id: number } | null>(
-    null,
-  );
-
-  const notify = useCallback((msg: string, kind: 'success' | 'error' = 'success') => {
+  const notify = useCallback<Notify>((msg, kind = 'success') => {
     setToast({ msg, kind, id: Date.now() });
   }, []);
 
@@ -77,232 +67,227 @@ export function App(): React.JSX.Element {
     void refresh();
   }, [refresh]);
 
-  const screenContext = useMemo<ActivePosScreenContext>(() => {
-    if (activeTab === 'sales') return { tab: 'sales' };
-    if (activeTab === 'inventory') return { tab: 'inventory', subTab: inventorySubTab };
-    if (activeTab === 'fiado') return { tab: 'fiado', subTab: fiadoSubTab };
-    if (activeTab === 'orders') return { tab: 'orders', subTab: ordersSubTab };
-    return { tab: 'management', subTab: managementSubTab };
-  }, [activeTab, inventorySubTab, fiadoSubTab, ordersSubTab, managementSubTab]);
+  /** Moving around by hand forgets whatever a scan had pointed at. */
+  const go = useCallback((patch: Partial<NavigationState>) => {
+    setInventoryFocus(null);
+    setOrderScan(null);
+    setSalesScan(null);
+    setNav((prev) => ({ ...prev, ...patch }));
+  }, []);
+  const goToInventory = useCallback(
+    (inventory: NavigationState['inventory'], focus: Partial<InventoryFocus> = {}) => {
+      setInventoryFocus({
+        productId: '',
+        openSheet: false,
+        barcode: '',
+        nonce: Date.now(),
+        ...focus,
+      });
+      setSalesScan(null);
+      setNav((prev) => ({ ...prev, tab: 'inventory', inventory }));
+    },
+    [],
+  );
 
+  const screenContext = useMemo(() => toScreenContext(nav), [nav]);
   const activeCart = data?.carts.find((c) => c.id === activeCartId) ?? data?.carts[0];
 
-  const handleGlobalBarcodeScan = useCallback(
-    (barcode: string) => {
-      if (!data) return;
-      const decision = resolveBarcodeScanRouting(barcode, screenContext);
-
-      if (decision.action === 'ADD_TO_ACTIVE_CART') {
-        setSalesScan({ barcode: decision.barcode, nonce: Date.now() });
-        return;
+  /** Says whether the code meant something on this screen, which decides the sound. */
+  const handleScan = useCallback(
+    (code: string): boolean => {
+      if (!data) return false;
+      const decision = resolveBarcodeScanRouting(code, screenContext);
+      if (decision.action === 'IGNORE') {
+        notify(decision.reason, 'error');
+        return false;
       }
+      const { barcode } = decision;
+      const match = findByBarcode(data.products, barcode);
 
-      if (
-        decision.action === 'SELECT_PURCHASE_PRODUCT' ||
-        decision.action === 'SELECT_ADJUST_PRODUCT' ||
-        decision.action === 'FILTER_CATALOG_BY_BARCODE'
-      ) {
-        const match = findByBarcode(data.products, barcode);
-        if (!match) {
-          setScannedNewBarcode(barcode);
-          setInventorySubTab('new_product');
-          notify(`El código ${barcode} no está registrado. Da de alta el producto.`);
-          return;
-        }
-        setScannedInventoryProductId(match.product.id);
-        notify(`Seleccionado: ${match.product.name}`);
-        return;
+      switch (decision.action) {
+        case 'ADD_TO_ACTIVE_CART':
+          setSalesScan({ barcode, nonce: Date.now() });
+          return match !== null;
+        case 'TEST_SCANNER':
+          return true;
+        case 'FILL_NEW_PRODUCT_BARCODE':
+          goToInventory('product', { barcode });
+          return true;
+        case 'ADD_TO_NEW_ORDER':
+          if (match) setOrderScan({ id: match.product.id, nonce: Date.now() });
+          else notify(`El código ${barcode} no está registrado.`, 'error');
+          return match !== null;
+        default:
+          if (!match) {
+            goToInventory('product', { barcode });
+            notify('Ese código es nuevo. Registra el producto.');
+            return true;
+          }
+          goToInventory(nav.inventory, {
+            productId: match.product.id,
+            openSheet: decision.action === 'OPEN_PRODUCT',
+          });
+          return true;
       }
-
-      if (decision.action === 'FILL_NEW_PRODUCT_BARCODE') {
-        setScannedNewBarcode(barcode);
-        notify(`Código capturado: ${barcode}`);
-        return;
-      }
-
-      if (decision.action === 'ADD_TO_NEW_ORDER') {
-        notify('En pedidos, elige el producto de la lista. El lector funciona en Vender.', 'error');
-        return;
-      }
-
-      notify(decision.reason, 'error');
     },
-    [data, screenContext, notify],
+    [data, screenContext, nav.inventory, notify, goToInventory],
   );
+
+  const openHardwarePage = useCallback(() => go({ tab: 'settings', settings: 'hardware' }), [go]);
 
   if (!data) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-hielo text-ink">
-        <TileMark className={`h-14 w-14 text-cobalt ${loadError ? '' : 'animate-pulse'}`} />
+        <TileMark className={`h-16 w-16 text-cobalt ${loadError ? '' : 'animate-pulse'}`} />
         <p className="text-base font-bold">
-          {loadError ? 'No se pudo abrir la base de datos' : 'Abriendo el mostrador…'}
+          {loadError ? 'No se pudo abrir la base de datos' : 'Abriendo…'}
         </p>
         {loadError && (
           <>
             <p className="max-w-md text-center text-sm text-ink-muted">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              className="rounded-[10px] bg-cobalt px-4 py-2 text-sm font-bold text-white"
-            >
+            <Button variant="primary" onClick={() => void refresh()}>
               Reintentar
-            </button>
+            </Button>
           </>
         )}
       </div>
     );
   }
 
-  const alertCount = data.products.filter((p) => p.isLowStockAlert || p.isAgingAlert).length;
-  const pendingOrdersCount = data.orders.filter((o) => o.status === 'pending').length;
-  const totalDebtCents = data.customers.reduce((sum, c) => sum + c.fiadoBalanceCents, 0);
-
-  const handleCreateWorker = async (name: string) => {
+  const createWorker = async (name: string) => {
     try {
       await posClient.createWorker(name);
       await refresh();
-      notify(`Cuenta nueva para ${name}`);
+      notify(`${name} ya puede vender`);
     } catch (err) {
       notify(errorMessage(err), 'error');
     }
   };
+  const shared = { onRefresh: refresh, onNotify: notify };
+  const cloud = data.health.cloudSync;
 
   return (
     <HardwareProvider
       screenContext={screenContext}
-      onBarcodeScanned={handleGlobalBarcodeScan}
+      onBarcodeScanned={handleScan}
       printerStatus={data.health.printerStatus}
+      onOpenHardwarePage={openHardwarePage}
     >
-      <div className="flex h-screen overflow-hidden bg-hielo text-ink">
-        <SidebarNav
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          isExpanded={sidebarExpanded}
-          onToggleExpanded={toggleSidebarExpanded}
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-          alertCount={alertCount}
-          pendingOrdersCount={pendingOrdersCount}
-          pendingOutboxCount={data.health.pendingOutboxCount}
-          cloudConfigured={Boolean(data.health.cloudSync?.configured)}
+      <div className="flex h-screen flex-col overflow-hidden bg-hielo text-ink md:flex-row">
+        <NavRail
+          active={nav.tab}
+          onSelect={(tab) => go({ tab })}
+          pendingOrders={data.orders.filter((o) => o.status === 'pending').length}
+          cloudConfigured={Boolean(cloud?.configured)}
+          cloudError={Boolean(cloud?.lastSyncError)}
+          pendingUploads={data.health.pendingOutboxCount}
+          onOpenCloud={() => go({ tab: 'settings', settings: 'cloud' })}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <ContextualHeader
-            activeTab={activeTab}
-            onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-            activeCashCut={data.activeCashCut}
-            onOpenCashCut={() => {
-              setManagementSubTab('cash_cut');
-              setActiveTab('management');
-            }}
-            inventorySubTab={inventorySubTab}
-            onSelectInventorySubTab={setInventorySubTab}
-            alertCount={alertCount}
-            fiadoSubTab={fiadoSubTab}
-            onSelectFiadoSubTab={setFiadoSubTab}
-            totalDebtCents={totalDebtCents}
-            ordersSubTab={ordersSubTab}
-            onSelectOrdersSubTab={setOrdersSubTab}
-            pendingOrdersCount={pendingOrdersCount}
-            managementSubTab={managementSubTab}
-            onSelectManagementSubTab={setManagementSubTab}
-            salesCount={data.sales.length}
-          />
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          {nav.tab === 'sales' && (
+            <SalesPage
+              carts={data.carts}
+              activeCartId={activeCart?.id ?? ''}
+              onSelectCart={setActiveCartId}
+              onCreateWorker={createWorker}
+              products={data.products}
+              categories={data.categories}
+              customers={data.customers}
+              printerStatus={data.health.printerStatus}
+              scanRequest={salesScan}
+              business={data.business}
+              cashOpen={data.activeCashCut !== null}
+              onOpenCash={() => go({ tab: 'cash', cash: 'cut' })}
+              onRestock={(productId) => goToInventory('purchase', { productId })}
+              onNewProduct={() => goToInventory('product')}
+              {...shared}
+            />
+          )}
+          {nav.tab === 'inventory' && (
+            <InventoryPage
+              subTab={nav.inventory}
+              onSelectSubTab={(inventory) => go({ inventory })}
+              focus={inventoryFocus}
+              products={data.products}
+              categories={data.categories}
+              suppliers={data.suppliers}
+              fridges={data.fridges}
+              movements={data.stockMovements}
+              workers={data.workers}
+              {...shared}
+            />
+          )}
+          {nav.tab === 'fiado' && (
+            <FiadoPage
+              subTab={nav.fiado}
+              onSelectSubTab={(fiado) => go({ fiado })}
+              customers={data.customers}
+              workers={data.workers}
+              {...shared}
+            />
+          )}
+          {nav.tab === 'orders' && (
+            <OrdersPage
+              subTab={nav.orders}
+              onSelectSubTab={(orders) => go({ orders })}
+              orders={data.orders}
+              customers={data.customers}
+              products={data.products}
+              activeCart={activeCart}
+              scannedProduct={orderScan}
+              onSwitchToSales={() => go({ tab: 'sales' })}
+              {...shared}
+            />
+          )}
+          {nav.tab === 'cash' && (
+            <CashPage
+              subTab={nav.cash}
+              onSelectSubTab={(cash) => go({ cash })}
+              activeCashCut={data.activeCashCut}
+              cashCuts={data.cashCuts}
+              sales={data.sales}
+              workers={data.workers}
+              activeCart={activeCart}
+              business={data.business}
+              onSwitchToSales={() => go({ tab: 'sales' })}
+              {...shared}
+            />
+          )}
+          {nav.tab === 'settings' && (
+            <SettingsPage
+              subTab={nav.settings}
+              onSelectSubTab={(settings) => go({ settings })}
+              products={data.products}
+              workers={data.workers}
+              business={data.business}
+              demoData={data.demoData}
+              health={data.health}
+              auditLogs={data.auditLogs}
+              onRegisterBarcode={(barcode) => goToInventory('product', { barcode })}
+              {...shared}
+            />
+          )}
+        </main>
 
-          <main className="min-h-0 flex-1 overflow-hidden">
-            {activeTab === 'sales' && (
-              <SalesPage
-                carts={data.carts}
-                activeCartId={activeCart?.id ?? ''}
-                onSelectCart={setActiveCartId}
-                onCreateWorker={handleCreateWorker}
-                products={data.products}
-                categories={data.categories}
-                customers={data.customers}
-                printerStatus={data.health.printerStatus}
-                scanRequest={salesScan}
-                onRefresh={refresh}
-                onNotify={notify}
-              />
-            )}
-
-            {activeTab === 'inventory' && (
-              <InventoryPage
-                subTab={inventorySubTab}
-                onSelectSubTab={setInventorySubTab}
-                products={data.products}
-                categories={data.categories}
-                suppliers={data.suppliers}
-                batches={data.batches}
-                workers={data.workers}
-                scannedProductId={scannedInventoryProductId}
-                scannedNewBarcode={scannedNewBarcode}
-                onRefresh={refresh}
-                onNotify={notify}
-              />
-            )}
-
-            {activeTab === 'fiado' && (
-              <FiadoPage
-                subTab={fiadoSubTab}
-                onSelectSubTab={setFiadoSubTab}
-                customers={data.customers}
-                workers={data.workers}
-                onRefresh={refresh}
-                onNotify={notify}
-              />
-            )}
-
-            {activeTab === 'orders' && (
-              <OrdersPage
-                subTab={ordersSubTab}
-                onSelectSubTab={setOrdersSubTab}
-                orders={data.orders}
-                customers={data.customers}
-                products={data.products}
-                activeCart={activeCart}
-                onSwitchToSales={() => setActiveTab('sales')}
-                onRefresh={refresh}
-                onNotify={notify}
-              />
-            )}
-
-            {activeTab === 'management' && (
-              <ManagementPage
-                subTab={managementSubTab}
-                sales={data.sales}
-                activeCashCut={data.activeCashCut}
-                cashCuts={data.cashCuts}
-                workers={data.workers}
-                activeCart={activeCart}
-                health={data.health}
-                auditLogs={data.auditLogs}
-                onSwitchToSales={() => setActiveTab('sales')}
-                onRefresh={refresh}
-                onNotify={notify}
-              />
-            )}
-          </main>
-        </div>
-
-        <HardwareStatusModal products={data.products} onRefresh={refresh} onNotify={notify} />
-
-        <div aria-live="polite" className="pointer-events-none fixed right-5 bottom-5 z-[60]">
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-3 bottom-20 z-[60] flex justify-center md:inset-x-auto md:bottom-5 md:left-[124px]"
+        >
           {toast && (
             <div
               key={toast.id}
               role={toast.kind === 'error' ? 'alert' : 'status'}
-              className={`line-enter flex max-w-sm items-start gap-2.5 rounded-xl px-4 py-3 text-sm font-bold shadow-[0_12px_32px_-8px_rgba(16,36,58,0.35)] ${
-                toast.kind === 'error' ? 'bg-chile text-white' : 'bg-ink text-white'
+              className={`toast-enter flex max-w-md items-start gap-2.5 rounded-xl px-4 py-3 font-bold text-white shadow-[0_12px_32px_-8px_rgba(16,36,58,0.35)] ${
+                toast.kind === 'error' ? 'bg-chile' : 'bg-ink'
               }`}
             >
               {toast.kind === 'error' ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-limon-wash" />
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-limon-wash" />
               )}
-              <span>{toast.msg}</span>
+              <span className="break-words">{toast.msg}</span>
             </div>
           )}
         </div>

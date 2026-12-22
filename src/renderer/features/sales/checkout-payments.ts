@@ -14,6 +14,14 @@ export type CheckoutEvaluation =
   | { ok: true; payments: PaymentLine[]; changeCents: number }
   | { ok: false; reason: string; shortfallCents?: number | undefined };
 
+/** Round amounts a customer would hand over in bills, smallest first and never below the total. */
+export function suggestCash(totalCents: number): number[] {
+  const amounts = [50_00, 100_00, 200_00, 500_00, 1000_00].map(
+    (bill) => Math.ceil(totalCents / bill) * bill,
+  );
+  return [...new Set(amounts)].sort((a, b) => a - b);
+}
+
 function parseOptional(input: string): number | null {
   const trimmed = input.trim().replace(/[$,\s]/g, '');
   if (trimmed === '') return 0;
@@ -38,8 +46,10 @@ export function evaluateCheckout(
   if (totalCents <= 0) return { ok: false, reason: 'La cuenta está vacía.' };
 
   if (mode === 'cash') {
-    const tendered = inputs.cashTendered.trim() === '' ? totalCents : parseOptional(inputs.cashTendered);
-    if (tendered === null) return { ok: false, reason: 'Escribe cuánto te dieron, por ejemplo 500.' };
+    const tendered =
+      inputs.cashTendered.trim() === '' ? totalCents : parseOptional(inputs.cashTendered);
+    if (tendered === null)
+      return { ok: false, reason: 'Escribe cuánto te dieron, por ejemplo 500.' };
     if (tendered < totalCents) {
       return {
         ok: false,
@@ -55,7 +65,11 @@ export function evaluateCheckout(
   }
 
   if (mode === 'transfer') {
-    return { ok: true, payments: [{ method: 'transfer', amountCents: totalCents }], changeCents: 0 };
+    return {
+      ok: true,
+      payments: [{ method: 'transfer', amountCents: totalCents }],
+      changeCents: 0,
+    };
   }
 
   if (mode === 'card') {
@@ -80,7 +94,11 @@ export function evaluateCheckout(
   }
   const sum = cash + transfer + fiado;
   if (sum < totalCents) {
-    return { ok: false, reason: `Faltan ${formatMxn(totalCents - sum)}`, shortfallCents: totalCents - sum };
+    return {
+      ok: false,
+      reason: `Faltan ${formatMxn(totalCents - sum)}`,
+      shortfallCents: totalCents - sum,
+    };
   }
   if (sum > totalCents) {
     return { ok: false, reason: `Sobran ${formatMxn(sum - totalCents)}: la suma debe ser exacta.` };

@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { CustomerDto, ProductDto } from '../../../application/types';
 import { parseQtyToMilli } from '../../../domain/format';
 import { posClient } from '../../api';
+import type { Notify } from '../../components/layout/navigation-types';
+import { ProductPicker } from '../../components/products/ProductPicker';
 import { Button, Field, IconButton } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 
@@ -11,7 +13,8 @@ interface NewOrderFormProps {
   products: ProductDto[];
   onSuccess: () => Promise<void>;
   onCancel?: (() => void) | undefined;
-  onNotify: (msg: string, kind?: 'success' | 'error') => void;
+  scannedProduct: { id: string; nonce: number } | null;
+  onNotify: Notify;
 }
 
 function localToday(): string {
@@ -24,15 +27,25 @@ export function NewOrderForm({
   products,
   onSuccess,
   onCancel,
+  scannedProduct,
   onNotify,
 }: NewOrderFormProps): React.JSX.Element {
   const [customerId, setCustomerId] = useState<string>('');
   const [dueAt, setDueAt] = useState<string>(localToday());
   const [note, setNote] = useState<string>('');
   const [items, setItems] = useState<{ productId: string; qtyInput: string }[]>([
-    { productId: products[0]?.id ?? '', qtyInput: '' },
+    { productId: '', qtyInput: '' },
   ]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!scannedProduct) return;
+    setItems((prev) => {
+      if (prev.some((it) => it.productId === scannedProduct.id)) return prev;
+      const line = { productId: scannedProduct.id, qtyInput: '' };
+      return [...prev.filter((it) => it.productId !== ''), line];
+    });
+  }, [scannedProduct]);
 
   const updateItem = (idx: number, patch: Partial<{ productId: string; qtyInput: string }>) =>
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
@@ -46,7 +59,10 @@ export function NewOrderForm({
         customerId: customerId || null,
         dueAt,
         note: note.trim() || null,
-        items: items.map((it) => ({ productId: it.productId, qtyMilli: parseQtyToMilli(it.qtyInput) })),
+        items: items.map((it) => ({
+          productId: it.productId,
+          qtyMilli: parseQtyToMilli(it.qtyInput),
+        })),
       });
       onNotify('Pedido anotado');
       await onSuccess();
@@ -70,7 +86,11 @@ export function NewOrderForm({
       <div className="mt-5 space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Cliente">
-            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className="field-control font-bold">
+            <select
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              className="field-control font-bold"
+            >
               <option value="">Cliente de mostrador</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -80,7 +100,13 @@ export function NewOrderForm({
             </select>
           </Field>
           <Field label="Se entrega el">
-            <input type="date" required value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="field-control" />
+            <input
+              type="date"
+              required
+              value={dueAt}
+              onChange={(e) => setDueAt(e.target.value)}
+              className="field-control"
+            />
           </Field>
         </div>
 
@@ -91,18 +117,14 @@ export function NewOrderForm({
               const product = products.find((p) => p.id === it.productId);
               return (
                 <div key={idx} className="flex items-center gap-2">
-                  <select
-                    aria-label="Producto"
-                    value={it.productId}
-                    onChange={(e) => updateItem(idx, { productId: e.target.value })}
-                    className="field-control min-w-0 flex-1"
-                  >
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="min-w-0 flex-1">
+                    <ProductPicker
+                      compact
+                      products={products}
+                      value={it.productId}
+                      onChange={(productId) => updateItem(idx, { productId })}
+                    />
+                  </div>
                   <div className="relative w-32">
                     <input
                       type="text"
@@ -133,7 +155,7 @@ export function NewOrderForm({
             size="sm"
             variant="ghost"
             className="mt-2"
-            onClick={() => setItems((prev) => [...prev, { productId: products[0]?.id ?? '', qtyInput: '' }])}
+            onClick={() => setItems((prev) => [...prev, { productId: '', qtyInput: '' }])}
           >
             <Plus className="h-4 w-4" />
             Otro producto
@@ -157,7 +179,11 @@ export function NewOrderForm({
             Cancelar
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={saving || items.some((it) => it.qtyInput.trim() === '')}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={saving || items.some((it) => it.productId === '' || it.qtyInput.trim() === '')}
+        >
           {saving ? 'Guardando…' : 'Guardar pedido'}
         </Button>
       </div>

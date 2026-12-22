@@ -1,4 +1,6 @@
+import path from 'node:path';
 import type Database from 'better-sqlite3';
+import { MIGRATION_002_SQL } from './migration-002';
 
 export interface Migration {
   version: number;
@@ -262,9 +264,18 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: '002_fridges_cash_movements_sync_triggers',
+    sql: MIGRATION_002_SQL,
+  },
 ];
 
-export function configureConnectionAndMigrate(db: Database.Database, nowIso: string): void {
+export function configureConnectionAndMigrate(
+  db: Database.Database,
+  nowIso: string,
+  backupDir?: string | undefined,
+): void {
   db.pragma('foreign_keys = ON');
   db.pragma('journal_mode = WAL');
 
@@ -281,8 +292,14 @@ export function configureConnectionAndMigrate(db: Database.Database, nowIso: str
     ),
   );
 
-  for (const m of MIGRATIONS) {
-    if (applied.has(m.version)) continue;
+  const pending = MIGRATIONS.filter((m) => !applied.has(m.version));
+  if (pending.length > 0 && applied.size > 0 && backupDir) {
+    // An existing store is about to change shape: keep a copy of it exactly as it was.
+    const stamp = nowIso.replace(/[:.]/g, '-');
+    db.prepare('VACUUM INTO ?').run(path.join(backupDir, `antes-de-actualizar-${stamp}.db`));
+  }
+
+  for (const m of pending) {
     const runMigration = db.transaction(() => {
       db.exec(m.sql);
       db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(

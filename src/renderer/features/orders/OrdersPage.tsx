@@ -3,7 +3,9 @@ import { Check, X } from 'lucide-react';
 import type { CartDto, CustomerDto, OrderDto, ProductDto } from '../../../application/types';
 import { formatQty } from '../../../domain/format';
 import { posClient } from '../../api';
-import type { OrdersSubTab } from '../../components/layout/navigation-types';
+import { LineArt } from '../../components/art/LineArt';
+import type { Notify, OrdersSubTab } from '../../components/layout/navigation-types';
+import { SectionBar } from '../../components/layout/SectionBar';
 import { Badge } from '../../components/ui/Badge';
 import { Button, EmptyState, IconButton } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
@@ -19,7 +21,9 @@ interface OrdersPageProps {
   activeCart: CartDto | undefined;
   onSwitchToSales: () => void;
   onRefresh: () => Promise<void>;
-  onNotify: (msg: string, kind?: 'success' | 'error') => void;
+  /** Product scanned while a new order is open. */
+  scannedProduct: { id: string; nonce: number } | null;
+  onNotify: Notify;
 }
 
 export function OrdersPage({
@@ -31,6 +35,7 @@ export function OrdersPage({
   activeCart,
   onSwitchToSales,
   onRefresh,
+  scannedProduct,
   onNotify,
 }: OrdersPageProps): React.JSX.Element {
   const [showClosed, setShowClosed] = useState(false);
@@ -65,19 +70,38 @@ export function OrdersPage({
     if (ok) onSwitchToSales();
   };
 
+  const bar = (
+    <SectionBar<OrdersSubTab>
+      tabs={[{ id: 'list', label: 'Por entregar', count: pending.length }]}
+      active={subTab}
+      onSelect={onSelectSubTab}
+    >
+      <Button
+        variant={subTab === 'new_order' ? 'primary' : 'secondary'}
+        onClick={() => onSelectSubTab('new_order')}
+      >
+        Nuevo pedido
+      </Button>
+    </SectionBar>
+  );
+
   if (subTab === 'new_order') {
     return (
-      <div className="h-full overflow-y-auto px-3 py-5 sm:px-6">
-        <NewOrderForm
-          customers={customers}
-          products={products}
-          onSuccess={async () => {
-            await onRefresh();
-            onSelectSubTab('list');
-          }}
-          onCancel={() => onSelectSubTab('list')}
-          onNotify={onNotify}
-        />
+      <div className="flex h-full flex-col">
+        {bar}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6">
+          <NewOrderForm
+            scannedProduct={scannedProduct}
+            customers={customers}
+            products={products}
+            onSuccess={async () => {
+              await onRefresh();
+              onSelectSubTab('list');
+            }}
+            onCancel={() => onSelectSubTab('list')}
+            onNotify={onNotify}
+          />
+        </div>
       </div>
     );
   }
@@ -88,11 +112,16 @@ export function OrdersPage({
   const renderOrder = (order: OrderDto) => {
     const isPending = order.status === 'pending';
     return (
-      <li key={order.id} className="flex flex-wrap items-start gap-4 border-b border-line px-5 py-4 last:border-b-0">
+      <li
+        key={order.id}
+        className="flex flex-wrap items-start gap-4 border-b border-line px-5 py-4 last:border-b-0"
+      >
         <DateBlock ymd={order.dueAt} overdue={isPending && order.dueAt.slice(0, 10) < today} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-bold text-ink">{order.customerName ?? 'Cliente de mostrador'}</span>
+            <span className="text-base font-bold text-ink">
+              {order.customerName ?? 'Cliente de mostrador'}
+            </span>
             {!isPending && (
               <Badge tone={order.status === 'completed' ? 'success' : 'danger'}>
                 {order.status === 'completed' ? 'Entregado' : 'Cancelado'}
@@ -100,25 +129,37 @@ export function OrdersPage({
             )}
           </div>
           <p className="mt-0.5 text-sm text-ink">
-            {order.items.map((i) => `${i.productName} ${formatQty(i.qtyMilli, i.baseUnit)}`).join(', ')}
+            {order.items
+              .map((i) => `${i.productName} ${formatQty(i.qtyMilli, i.baseUnit)}`)
+              .join(', ')}
           </p>
           {order.note && <p className="mt-1 text-sm text-ink-muted">{order.note}</p>}
         </div>
         {isPending && (
           <div className="flex items-center gap-1">
             <Button variant="primary" onClick={() => void handleLoadToCart(order)}>
-              Cobrar en cuenta de {activeCart?.workerName ?? 'caja'}
+              Cobrar con {activeCart?.workerName ?? 'caja'}
             </Button>
             <IconButton
               label="Marcar entregado sin cobrar aquí"
-              onClick={() => void run(() => posClient.updateOrderStatus(order.id, 'completed'), 'Pedido marcado como entregado')}
+              onClick={() =>
+                void run(
+                  () => posClient.updateOrderStatus(order.id, 'completed'),
+                  'Pedido marcado como entregado',
+                )
+              }
             >
               <Check className="h-4 w-4" />
             </IconButton>
             <IconButton
               label="Cancelar pedido"
               tone="danger"
-              onClick={() => void run(() => posClient.updateOrderStatus(order.id, 'cancelled'), 'Pedido cancelado')}
+              onClick={() =>
+                void run(
+                  () => posClient.updateOrderStatus(order.id, 'cancelled'),
+                  'Pedido cancelado',
+                )
+              }
             >
               <X className="h-4 w-4" />
             </IconButton>
@@ -129,36 +170,42 @@ export function OrdersPage({
   };
 
   return (
-    <div className="h-full space-y-4 overflow-y-auto px-3 py-5 sm:px-6">
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-        {pending.length === 0 ? (
-          <EmptyState
-            title="No hay pedidos por entregar"
-            action={
-              <Button variant="primary" onClick={() => onSelectSubTab('new_order')}>
-                Anotar un pedido
-              </Button>
-            }
-          >
-            Anota aquí los encargos de restaurantes o los apartados del fin de semana.
-          </EmptyState>
-        ) : (
-          <ul>{[...pending].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(renderOrder)}</ul>
-        )}
-      </section>
-
-      {closed.length > 0 && (
-        <section>
-          <Button variant="ghost" size="sm" onClick={() => setShowClosed((v) => !v)}>
-            {showClosed ? 'Ocultar' : 'Ver'} entregados y cancelados ({closed.length})
-          </Button>
-          {showClosed && (
-            <ul className="mt-2 overflow-hidden rounded-2xl border border-line bg-surface opacity-80">
-              {closed.map(renderOrder)}
-            </ul>
+    <div className="flex h-full flex-col">
+      {bar}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6">
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+          {pending.length === 0 ? (
+            <div className="pt-8">
+              <LineArt name="bag" className="mx-auto h-16 w-16 text-line-strong" />
+              <EmptyState
+                title="No hay pedidos por entregar"
+                action={
+                  <Button variant="primary" onClick={() => onSelectSubTab('new_order')}>
+                    Anotar un pedido
+                  </Button>
+                }
+              >
+                Anota aquí los encargos de restaurantes o los apartados del fin de semana.
+              </EmptyState>
+            </div>
+          ) : (
+            <ul>{[...pending].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map(renderOrder)}</ul>
           )}
         </section>
-      )}
+
+        {closed.length > 0 && (
+          <section>
+            <Button variant="ghost" size="sm" onClick={() => setShowClosed((v) => !v)}>
+              {showClosed ? 'Ocultar' : 'Ver'} entregados y cancelados ({closed.length})
+            </Button>
+            {showClosed && (
+              <ul className="mt-2 overflow-hidden rounded-2xl border border-line bg-surface opacity-80">
+                {closed.map(renderOrder)}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

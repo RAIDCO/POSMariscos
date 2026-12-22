@@ -4,7 +4,6 @@ import { divRoundHalfUp, lineTotal } from '../src/domain/money';
 import { allocateFifo, InsufficientStockError, type Batch } from '../src/domain/fifo';
 import { fiadoBalance, makeCharge, makePayment } from '../src/domain/fiado';
 import { paymentsCoverTotal, priceCart } from '../src/domain/pricing';
-import { isAging } from '../src/domain/aging';
 
 describe('money', () => {
   it('rounds half away from zero (hand-written oracle)', () => {
@@ -127,15 +126,3 @@ describe('pricing', () => {
     expect(paymentsCoverTotal([{ method: 'cash', amountCents: 14999 }], 15000)).toBe(false);
   });
 });
-
-describe('aging', () => {
-  const now = Date.parse('2026-10-10T00:00:00Z');
-  it('warns once past the per-product limit', () => {
-    expect(isAging('2026-10-06T00:00:00Z', 3, now)).toBe(true); // 4 days
-    expect(isAging('2026-10-07T00:00:00Z', 3, now)).toBe(false); // exactly 3
-  });
-  it('never warns without a limit', () => {
-    expect(isAging('2020-01-01T00:00:00Z', null, now)).toBe(false);
-  });
-});
-

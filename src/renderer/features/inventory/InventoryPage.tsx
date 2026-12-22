@@ -1,139 +1,191 @@
 import React, { useEffect, useState } from 'react';
-import type {
-  AdjustmentReason,
-  BatchDto,
-  CategoryDto,
-  ProductDto,
-  SupplierDto,
-  WorkerDto,
-} from '../../../application/types';
-import type { InventorySubTab } from '../../components/layout/navigation-types';
-import { BulkPricesForm } from './BulkPricesForm';
-import { CatalogAndBatchesTables } from './CatalogAndBatchesTables';
-import { FridgeAlertsSection } from './FridgeAlertsSection';
-import { InventoryAdjustmentForm } from './InventoryAdjustmentForm';
-import { NewProductForm } from './NewProductForm';
-import { PurchaseEntryForm } from './PurchaseEntryForm';
+import type { FridgeDto, StockMovementDto } from '../../../application/store-types';
+import type { CategoryDto, ProductDto, SupplierDto, WorkerDto } from '../../../application/types';
+import type { InventorySubTab, Notify } from '../../components/layout/navigation-types';
+import { SectionBar } from '../../components/layout/SectionBar';
+import { Button } from '../../components/ui/controls';
+import { AdjustForm } from './AdjustForm';
+import { CatalogTable } from './CatalogTable';
+import { FridgeBoard } from './FridgeBoard';
+import { PricesForm } from './PricesForm';
+import { ProductForm } from './ProductForm';
+import { ProductSheet } from './ProductSheet';
+import { PurchaseForm } from './PurchaseForm';
+import { StockLog } from './StockLog';
+
+/** Something the rest of the program asks this page to look at: a scan, or "register purchase". */
+export interface InventoryFocus {
+  productId: string;
+  /** Shows the product's sheet instead of only selecting it in the form. */
+  openSheet: boolean;
+  /** A scanned code that belongs to no product yet. */
+  barcode: string;
+  nonce: number;
+}
 
 interface InventoryPageProps {
   subTab: InventorySubTab;
   onSelectSubTab: (tab: InventorySubTab) => void;
+  focus: InventoryFocus | null;
   products: ProductDto[];
   categories: CategoryDto[];
   suppliers: SupplierDto[];
-  batches: BatchDto[];
+  fridges: FridgeDto[];
+  movements: StockMovementDto[];
   workers: WorkerDto[];
-  scannedProductId?: string | undefined;
-  scannedNewBarcode?: string | undefined;
   onRefresh: () => Promise<void>;
-  onNotify: (msg: string, kind?: 'success' | 'error') => void;
+  onNotify: Notify;
 }
 
 export function InventoryPage({
   subTab,
   onSelectSubTab,
+  focus,
   products,
   categories,
   suppliers,
-  batches,
+  fridges,
+  movements,
   workers,
-  scannedProductId,
-  scannedNewBarcode,
   onRefresh,
   onNotify,
 }: InventoryPageProps): React.JSX.Element {
-  const [restockProductId, setRestockProductId] = useState<string>(products[0]?.id ?? '');
-  const [adjustReason, setAdjustReason] = useState<AdjustmentReason>('home_use');
-  const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
-  // A scan selects that product once; afterwards "Registrar compra" on another row still wins.
-  useEffect(() => {
-    if (scannedProductId) setRestockProductId(scannedProductId);
-  }, [scannedProductId]);
-  useEffect(() => {
-    if (subTab !== 'new_product') setEditingProduct(null);
-  }, [subTab]);
-  const effectiveProductId = restockProductId;
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [formProductId, setFormProductId] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const restock = (productId: string) => {
-    setRestockProductId(productId);
-    setAdjustReason('home_use');
-    onSelectSubTab('purchase');
-  };
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.openSheet) setSheetId(focus.productId);
+    else if (focus.productId) setFormProductId(focus.productId);
+  }, [focus]);
 
-  const handleReturnToCatalog = async () => {
-    setEditingProduct(null);
-    await onRefresh();
-    onSelectSubTab('catalog');
+  const sheet = products.find((p) => p.id === sheetId) ?? null;
+  const workerId = workers[0]?.id ?? '';
+  const isForm = subTab === 'purchase' || subTab === 'adjust' || subTab === 'product';
+  /** Forms go back to the view they were opened from. */
+  const [lastView, setLastView] = useState<InventorySubTab>('fridges');
+  useEffect(() => {
+    if (!isForm) setLastView(subTab);
+  }, [isForm, subTab]);
+
+  const go = (tab: InventorySubTab, productId = '') => {
+    setSheetId(null);
+    setFormProductId(productId);
+    if (tab === 'product') setEditingId(productId || null);
+    onSelectSubTab(tab);
   };
 
   return (
-    <div className="h-full overflow-y-auto px-3 py-5 sm:px-6">
-      {subTab === 'alerts' && (
-        <FridgeAlertsSection
-          lowStockProducts={products.filter((p) => p.isLowStockAlert)}
-          agingProducts={products.filter((p) => p.isAgingAlert)}
-          onQuickRestock={restock}
-          onAdjust={(productId) => {
-            setRestockProductId(productId);
-            setAdjustReason('shrinkage');
-            onSelectSubTab('adjust');
-          }}
-        />
-      )}
+    <div className="flex h-full flex-col">
+      <SectionBar<InventorySubTab>
+        tabs={[
+          { id: 'fridges', label: 'Refris' },
+          { id: 'catalog', label: 'Productos', count: products.length },
+          { id: 'log', label: 'Entradas y salidas' },
+          { id: 'prices', label: 'Precios del día' },
+        ]}
+        active={subTab}
+        onSelect={go}
+      >
+        <Button
+          variant={subTab === 'purchase' ? 'primary' : 'secondary'}
+          onClick={() => go('purchase')}
+        >
+          Registrar compra
+        </Button>
+        <Button
+          variant={subTab === 'adjust' ? 'primary' : 'secondary'}
+          onClick={() => go('adjust')}
+        >
+          Casa o merma
+        </Button>
+        <Button
+          variant={subTab === 'product' ? 'primary' : 'secondary'}
+          onClick={() => go('product')}
+        >
+          Nuevo producto
+        </Button>
+      </SectionBar>
 
-      {subTab === 'catalog' && (
-        <CatalogAndBatchesTables
-          products={products}
-          batches={batches}
-          onQuickRestock={restock}
-          onEditProduct={(prod) => {
-            setEditingProduct(prod);
-            onSelectSubTab('new_product');
-          }}
-        />
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6">
+        {subTab === 'fridges' && (
+          <FridgeBoard
+            fridges={fridges}
+            products={products}
+            onOpenProduct={setSheetId}
+            onRefresh={onRefresh}
+            onNotify={onNotify}
+          />
+        )}
+        {subTab === 'catalog' && (
+          <CatalogTable
+            products={products}
+            onOpenProduct={setSheetId}
+            onNewProduct={() => go('product')}
+          />
+        )}
+        {subTab === 'log' && <StockLog movements={movements} />}
+        {subTab === 'prices' && (
+          <PricesForm
+            products={products}
+            workers={workers}
+            onRefresh={onRefresh}
+            onNotify={onNotify}
+          />
+        )}
+        {subTab === 'purchase' && (
+          <PurchaseForm
+            products={products}
+            suppliers={suppliers}
+            productId={formProductId}
+            onSelectProduct={setFormProductId}
+            onDone={() => go(lastView)}
+            onRefresh={onRefresh}
+            onNotify={onNotify}
+          />
+        )}
+        {subTab === 'adjust' && (
+          <AdjustForm
+            products={products}
+            workers={workers}
+            productId={formProductId}
+            onSelectProduct={setFormProductId}
+            onDone={() => go(lastView)}
+            onRefresh={onRefresh}
+            onNotify={onNotify}
+          />
+        )}
+        {subTab === 'product' && (
+          <ProductForm
+            key={editingId ?? 'new'}
+            product={products.find((p) => p.id === editingId) ?? null}
+            categories={categories}
+            fridges={fridges}
+            workerId={workerId}
+            scannedBarcode={focus?.barcode ?? ''}
+            onSaved={async (id) => {
+              await onRefresh();
+              go(lastView);
+              setSheetId(id);
+            }}
+            onCancel={() => go(lastView)}
+            onRefresh={onRefresh}
+            onNotify={onNotify}
+          />
+        )}
+      </div>
 
-      {subTab === 'purchase' && (
-        <PurchaseEntryForm
-          products={products}
-          suppliers={suppliers}
-          initialProductId={effectiveProductId}
-          onSuccess={handleReturnToCatalog}
-          onNotify={onNotify}
-        />
-      )}
-
-      {subTab === 'adjust' && (
-        <InventoryAdjustmentForm
-          products={products}
-          workers={workers}
-          initialProductId={effectiveProductId}
-          initialReason={adjustReason}
-          onSuccess={handleReturnToCatalog}
-          onNotify={onNotify}
-        />
-      )}
-
-      {subTab === 'bulk_prices' && (
-        <BulkPricesForm
-          products={products}
-          workers={workers}
-          onSuccess={handleReturnToCatalog}
-          onNotify={onNotify}
-        />
-      )}
-
-      {subTab === 'new_product' && (
-        <NewProductForm
-          key={editingProduct?.id ?? 'new'}
-          categories={categories}
-          editingProduct={editingProduct}
-          scannedBarcode={scannedNewBarcode}
-          onCancelEdit={() => {
-            setEditingProduct(null);
-            onSelectSubTab('catalog');
-          }}
-          onSuccess={handleReturnToCatalog}
+      {sheet && (
+        <ProductSheet
+          product={sheet}
+          fridges={fridges}
+          workerId={workerId}
+          onRestock={() => go('purchase', sheet.id)}
+          onTakeOut={() => go('adjust', sheet.id)}
+          onEdit={() => go('product', sheet.id)}
+          onClose={() => setSheetId(null)}
+          onRefresh={onRefresh}
           onNotify={onNotify}
         />
       )}

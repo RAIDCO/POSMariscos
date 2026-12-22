@@ -1,11 +1,41 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron';
 import type { SerialPortInfoDto } from '../application/hardware-types';
 import { createElectronPrinterDelegate } from '../infrastructure/hardware/electron-thermal-print';
+import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
+import { startAutoSync } from './auto-sync';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
 
 let mainWindow: BrowserWindow | null = null;
 let pendingSerialCallback: ((portId: string) => void) | null = null;
+
+// A practice folder gets its own window storage too, so it never mixes with the real store.
+const practiceDir = process.env['POS_DATA_DIR'];
+if (practiceDir) app.setPath('userData', path.join(practiceDir, 'electron'));
+
+// Two windows writing to the same drawer would only confuse; the second one shows the first.
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
+/** The cloud password is readable only by this Windows user. */
+function createWindowsCipher(): SecretCipher | undefined {
+  if (!safeStorage.isEncryptionAvailable()) return undefined;
+  return {
+    encrypt: (plain) => `enc:${safeStorage.encryptString(plain).toString('base64')}`,
+    decrypt: (stored) => {
+      if (!stored.startsWith('enc:')) return null;
+      try {
+        return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
+      } catch {
+        return null;
+      }
+    },
+  };
+}
 
 function getAppRootDir(): string {
   return app.getAppPath();
@@ -20,7 +50,9 @@ function createWindow(): void {
     height: 900,
     minWidth: 780,
     minHeight: 600,
-    title: 'Mariscos POS — Aguascalientes',
+    title: 'Mariscos',
+    icon: path.join(appRoot, 'build/icon.png'),
+    autoHideMenuBar: true,
     backgroundColor: '#EEF2F5',
     webPreferences: {
       // Non-negotiable Electron security rules from SPEC.md
@@ -57,7 +89,11 @@ void app.whenReady().then(() => {
   });
 
   // Allow Web Serial API for commercial RS-232/USB scales (Torrey PCR series)
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'serial');
+  const allowed = new Set<string>(['serial', 'clipboard-sanitized-write']);
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, done) =>
+    done(allowed.has(permission)),
+  );
   session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === 'serial');
   session.defaultSession.on('select-serial-port', (event, portList, _wc, callback) => {
     event.preventDefault();
@@ -93,8 +129,10 @@ void app.whenReady().then(() => {
   });
 
   const { dbPath, backupDir } = resolveDefaultDbPaths(app.getPath('userData'));
-  const runtime = createPosRuntime(dbPath, backupDir);
+  const runtime = createPosRuntime(dbPath, backupDir, createWindowsCipher());
   runtime.printer.attachOsDelegate(createElectronPrinterDelegate(() => mainWindow));
+
+  startAutoSync(runtime);
 
   ipcMain.handle('pos:rpc', async (_event, payload: { method: string; args: unknown[] }) => {
     return dispatchPosMethod(runtime, payload.method, payload.args);

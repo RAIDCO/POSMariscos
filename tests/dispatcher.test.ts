@@ -3,7 +3,7 @@ import type { PosBootstrapData } from '../src/application/ipc-contract';
 import { createPosRuntime, dispatchPosMethod } from '../src/main/dispatcher';
 
 describe('Zod IPC Dispatcher & Seeded Mariscos Database', () => {
-  it('bootstraps 4 worker tabs, seeded mariscos catalog, fridge alerts, and validates RPC arguments with Zod', async () => {
+  it('bootstraps 4 worker tabs, seeded mariscos catalog, fridges, and validates RPC arguments with Zod', async () => {
     const runtime = createPosRuntime(':memory:');
 
     const bootstrap = (await dispatchPosMethod(runtime, 'bootstrap', [])) as PosBootstrapData;
@@ -11,12 +11,18 @@ describe('Zod IPC Dispatcher & Seeded Mariscos Database', () => {
     expect(bootstrap.carts).toHaveLength(4);
     expect(bootstrap.products.length).toBeGreaterThanOrEqual(8);
 
-    // Verify seeded fridge alerts: Filete de Tilapia has aging alert (5d > 3d), Pulpo has low stock alert (2.5kg <= 6kg)
+    // Every purchase shows up in the log by itself, with its date; nothing warns about age.
     const tilapia = bootstrap.products.find((p) => p.name.includes('Tilapia'))!;
-    expect(tilapia.isAgingAlert).toBe(true);
+    expect(tilapia.fridgeName).toBe('Refri 2');
+    expect(tilapia).not.toHaveProperty('isAgingAlert');
+    const entry = bootstrap.stockMovements.find((m) => m.productId === tilapia.id)!;
+    expect(entry).toMatchObject({ kind: 'purchase', qtyMilli: 18000, at: tilapia.lastEntryAt });
+    expect(bootstrap.demoData.present).toBe(true);
 
     const pulpo = bootstrap.products.find((p) => p.name.includes('Pulpo'))!;
     expect(pulpo.isLowStockAlert).toBe(true);
+
+    await expect(dispatchPosMethod(runtime, 'constructor', [])).rejects.toThrow('Unknown');
 
     // Rejects invalid RPC arguments via Zod
     await expect(

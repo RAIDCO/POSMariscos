@@ -10,6 +10,10 @@
     "build:electron": "node scripts/build-electron.mjs",
     "build": "npm run build:renderer && npm run build:electron",
     "electron:start": "npm run build && node scripts/start-electron.mjs",
+    "cloud:look": "node scripts/cloud.mjs look",
+    "cloud:check": "node scripts/cloud.mjs check",
+    "cloud:push": "node scripts/cloud.mjs push",
+    "cloud:new": "supabase migration new",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
@@ -27,6 +31,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^9.20.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/better-sqlite3": "^7.6.12",
@@ -39,6 +44,7 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "fast-check": "^3.23.0",
     "prettier": "^3.5.0",
+    "supabase": "^3.7.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.24.0",

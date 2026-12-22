@@ -81,8 +81,74 @@ export function Field({
     <label className={`block ${className}`}>
       <span className="mb-1.5 block text-[13px] font-bold text-ink-muted">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
     </label>
+  );
+}
+
+/** Like Field, for a set of buttons: clicking its title must not press the first one. */
+export function FieldGroup({
+  label,
+  hint,
+  children,
+  className = '',
+}: {
+  label: string;
+  hint?: React.ReactNode | undefined;
+  children: React.ReactNode;
+  className?: string | undefined;
+}): React.JSX.Element {
+  return (
+    <div role="group" aria-label={label} className={className}>
+      <span className="mb-1.5 block text-[13px] font-bold text-ink-muted">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
+    </div>
+  );
+}
+
+/** A choice among a few things that have names, like fridges or boxes. */
+export function ChoiceChip({
+  selected,
+  className = '',
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  selected: boolean;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold transition-colors ${
+        selected
+          ? 'border-cobalt bg-cobalt-wash text-cobalt'
+          : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
+      } ${className}`}
+      {...rest}
+    />
+  );
+}
+
+/** The manager's PIN, always masked and never offered to the browser's password memory. */
+export function PinInput({
+  value,
+  onChange,
+  className = 'max-w-48',
+  ...rest
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
+  value: string;
+  onChange: (value: string) => void;
+}): React.JSX.Element {
+  return (
+    <input
+      type="password"
+      inputMode="numeric"
+      autoComplete="off"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`field-control text-lg tracking-[0.35em] ${className}`}
+      {...rest}
+    />
   );
 }
 
@@ -149,9 +215,7 @@ export function Panel({
   className?: string | undefined;
   as?: 'section' | 'div' | 'form' | 'article' | undefined;
 }): React.JSX.Element {
-  return (
-    <Tag className={`rounded-2xl border border-line bg-surface ${className}`}>{children}</Tag>
-  );
+  return <Tag className={`rounded-2xl border border-line bg-surface ${className}`}>{children}</Tag>;
 }
 
 export function PanelTitle({

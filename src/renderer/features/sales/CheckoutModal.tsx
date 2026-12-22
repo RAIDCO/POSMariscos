@@ -1,43 +1,79 @@
 import React, { useState } from 'react';
-import { Printer } from 'lucide-react';
-import { formatSaleTicketText } from '../../../application/ticket-format';
-import type { CartDto, SaleDto } from '../../../application/types';
+import { Banknote, CreditCard, NotebookPen, Smartphone, SquareSplitHorizontal } from 'lucide-react';
+import type { CartDto, CustomerDto } from '../../../application/types';
 import { formatMxn } from '../../../domain/format';
 import type { PaymentLine } from '../../../domain/pricing';
 import type { PrinterStatus } from '../../components/hardware/HardwareContext';
-import { Button, Field, SegmentedControl } from '../../components/ui/controls';
+import { Button, Field } from '../../components/ui/controls';
 import { Modal, ModalActions } from '../../components/ui/Modal';
-import { evaluateCheckout, type CheckoutInputs, type PaymentMode } from './checkout-payments';
+import { NumPad } from '../../components/ui/NumPad';
+import {
+  type CheckoutInputs,
+  evaluateCheckout,
+  type PaymentMode,
+  suggestCash,
+} from './checkout-payments';
 
-const BILLS = [50, 100, 200, 500, 1000];
+const MODES: {
+  id: PaymentMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'cash', label: 'Efectivo', icon: Banknote },
+  { id: 'transfer', label: 'Transferencia', icon: Smartphone },
+  { id: 'card', label: 'Tarjeta', icon: CreditCard },
+  { id: 'fiado', label: 'Fiado', icon: NotebookPen },
+  { id: 'mixed', label: 'Mixto', icon: SquareSplitHorizontal },
+];
+
+const MIXED_FIELDS: { key: keyof CheckoutInputs; label: string }[] = [
+  { key: 'mixedCash', label: 'Efectivo' },
+  { key: 'mixedTransfer', label: 'Transferencia' },
+  { key: 'mixedFiado', label: 'Fiado' },
+];
 
 export function CheckoutModal({
   cart,
+  customers,
   printerStatus,
+  onSelectCustomer,
   onConfirm,
   onClose,
 }: {
   cart: CartDto;
+  customers: CustomerDto[];
   printerStatus: PrinterStatus;
+  onSelectCustomer: (customerId: string) => void;
   onConfirm: (payments: PaymentLine[], printTicket: boolean, changeCents: number) => Promise<void>;
   onClose: () => void;
 }): React.JSX.Element {
   const [mode, setMode] = useState<PaymentMode>('cash');
   const [printTicket, setPrintTicket] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [activeField, setActiveField] = useState<keyof CheckoutInputs>('cashTendered');
+  const [fresh, setFresh] = useState(true);
   const [inputs, setInputs] = useState<CheckoutInputs>({
     cashTendered: '',
     mixedCash: '',
     mixedTransfer: '',
     mixedFiado: '',
   });
-  const set = (key: keyof CheckoutInputs) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setInputs((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const set = (key: keyof CheckoutInputs, value: string) => {
+    setInputs((prev) => ({ ...prev, [key]: value }));
+    setFresh(false);
+  };
+  const chooseMode = (next: PaymentMode) => {
+    setMode(next);
+    setActiveField(next === 'mixed' ? 'mixedCash' : 'cashTendered');
+    setFresh(true);
+  };
 
   const evaluation = evaluateCheckout(mode, cart.totalCents, Boolean(cart.customerId), inputs);
-  const itemCount = cart.items.length;
+  const needsCustomer = (mode === 'fiado' || mode === 'mixed') && !cart.customerId;
+  const showPad = mode === 'cash' || mode === 'mixed';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!evaluation.ok || submitting) return;
     setSubmitting(true);
@@ -47,186 +83,184 @@ export function CheckoutModal({
   };
 
   return (
-    <Modal title={`Cobrar cuenta de ${cart.workerName}`} onClose={onClose} maxWidthClass="max-w-lg">
-      <form onSubmit={handleSubmit}>
-        <div className="flex items-end justify-between gap-3 border-b border-line pb-4">
-          <div>
-            <div className="text-sm font-bold text-ink-muted">Total a cobrar</div>
-            <div className="numerals text-[64px] font-extrabold text-ink">{formatMxn(cart.totalCents)}</div>
-          </div>
-          <div className="pb-2 text-right text-sm text-ink-muted">
-            {cart.priceList === 'wholesale' ? 'Mayoreo' : 'Menudeo'}
-            <br />
-            {itemCount} {itemCount === 1 ? 'producto' : 'productos'}
-            {cart.customerName && (
-              <>
-                <br />
-                {cart.customerName}
-              </>
-            )}
-          </div>
+    <Modal
+      title={`Cobrar la cuenta de ${cart.workerName}`}
+      onClose={onClose}
+      maxWidthClass="max-w-[760px]"
+    >
+      <form onSubmit={submit}>
+        <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Forma de pago">
+          {MODES.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={mode === id}
+              onClick={() => chooseMode(id)}
+              className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-2 text-[12px] font-bold transition-colors sm:text-sm ${
+                mode === id
+                  ? 'border-cobalt bg-cobalt-wash text-cobalt'
+                  : 'border-line text-ink-muted hover:border-line-strong hover:text-ink'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span className="max-w-full truncate px-0.5">{label}</span>
+            </button>
+          ))}
         </div>
 
-        <SegmentedControl<PaymentMode>
-          label="Forma de pago"
-          value={mode}
-          onChange={setMode}
-          className="mt-4 flex w-full flex-wrap"
-          options={[
-            { value: 'cash', label: 'Efectivo' },
-            { value: 'transfer', label: 'Transferencia' },
-            { value: 'card', label: 'Tarjeta' },
-            { value: 'fiado', label: 'Fiado' },
-            { value: 'mixed', label: 'Mixto' },
-          ]}
-        />
-
-        <div className="mt-4 min-h-[148px]">
-          {mode === 'cash' && (
-            <div className="space-y-3">
-              <Field label="¿Cuánto te dieron?" hint="Vacío significa pago exacto.">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  autoFocus
-                  value={inputs.cashTendered}
-                  onChange={set('cashTendered')}
-                  placeholder={(cart.totalCents / 100).toFixed(2)}
-                  className="field-control numerals text-3xl font-bold"
-                />
-              </Field>
-              <div className="flex flex-wrap gap-1.5">
-                {BILLS.filter((b) => b * 100 >= cart.totalCents || b === 1000).map((bill) => (
-                  <Button
-                    key={bill}
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setInputs((p) => ({ ...p, cashTendered: String(bill) }))}
-                  >
-                    ${bill.toLocaleString('es-MX')}
-                  </Button>
-                ))}
+        <div className={`mt-5 grid gap-5 ${showPad ? 'sm:grid-cols-[minmax(0,1fr)_228px]' : ''}`}>
+          <div className="min-w-0 space-y-4">
+            <div>
+              <div className="text-sm font-bold text-ink-muted">
+                Total{cart.customerName ? ` de ${cart.customerName}` : ''}
+                {cart.priceList === 'wholesale' && ', mayoreo'}
+              </div>
+              <div className="numerals text-[64px] font-extrabold text-ink">
+                {formatMxn(cart.totalCents)}
               </div>
             </div>
-          )}
 
-          {mode === 'transfer' && (
-            <p className="rounded-xl bg-hielo p-4 text-sm text-ink">
-              Confirma en el celular que llegó la transferencia por{' '}
-              <strong>{formatMxn(cart.totalCents)}</strong> antes de cobrar.
-            </p>
-          )}
-
-          {mode === 'card' && (
-            <p className="rounded-xl bg-hielo p-4 text-sm text-ink">
-              Cobra <strong>{formatMxn(cart.totalCents)}</strong> en la terminal (Mercado Pago /
-              tarjeta) y confirma aquí cuando salga aprobado.
-            </p>
-          )}
-
-          {mode === 'fiado' && (
-            <p className="rounded-xl bg-hielo p-4 text-sm text-ink">
-              {cart.customerId ? (
-                <>
-                  Se anota <strong>{formatMxn(cart.totalCents)}</strong> a la cuenta de{' '}
-                  <strong>{cart.customerName}</strong>.
-                </>
-              ) : (
-                'Para anotar a fiado, primero elige al cliente en la cuenta.'
-              )}
-            </p>
-          )}
-
-          {mode === 'mixed' && (
-            <div className="grid grid-cols-3 gap-2">
-              <Field label="Efectivo">
-                <input type="text" inputMode="decimal" autoFocus value={inputs.mixedCash} onChange={set('mixedCash')} placeholder="0" className="field-control font-bold" />
-              </Field>
-              <Field label="Transferencia">
-                <input type="text" inputMode="decimal" value={inputs.mixedTransfer} onChange={set('mixedTransfer')} placeholder="0" className="field-control font-bold" />
-              </Field>
-              <Field label="Fiado">
-                <input type="text" inputMode="decimal" value={inputs.mixedFiado} onChange={set('mixedFiado')} placeholder="0" className="field-control font-bold" />
-              </Field>
-            </div>
-          )}
-
-          <div
-            className={`mt-4 flex items-baseline justify-between rounded-xl px-4 py-3 ${
-              evaluation.ok ? 'bg-limon-wash text-limon' : 'bg-chile-wash text-chile'
-            }`}
-          >
-            {evaluation.ok ? (
+            {mode === 'cash' && (
               <>
-                <span className="text-sm font-bold">{mode === 'cash' ? 'Cambio' : 'Listo para cobrar'}</span>
-                {mode === 'cash' && (
-                  <span className="numerals text-4xl font-extrabold">{formatMxn(evaluation.changeCents)}</span>
-                )}
+                <Field label="¿Con cuánto pagan?" hint="Déjalo vacío si pagan justo.">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    autoFocus
+                    value={inputs.cashTendered}
+                    onChange={(e) => set('cashTendered', e.target.value)}
+                    placeholder={(cart.totalCents / 100).toFixed(2)}
+                    className="field-control numerals text-3xl font-bold"
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestCash(cart.totalCents).map((cents) => (
+                    <Button
+                      key={cents}
+                      onClick={() => {
+                        set('cashTendered', String(cents / 100));
+                        setFresh(true);
+                      }}
+                    >
+                      ${(cents / 100).toLocaleString('es-MX')}
+                    </Button>
+                  ))}
+                </div>
               </>
-            ) : (
-              <span className="text-sm font-bold">{evaluation.reason}</span>
+            )}
+
+            {mode === 'transfer' && (
+              <p className="text-ink">
+                Revisa en el celular que ya llegó la transferencia y confirma.
+              </p>
+            )}
+            {mode === 'card' && (
+              <p className="text-ink">Cobra en la terminal y confirma cuando salga aprobado.</p>
+            )}
+            {mode === 'fiado' && cart.customerId && (
+              <p className="text-ink">
+                Se anota en la cuenta de <strong>{cart.customerName}</strong>.
+              </p>
+            )}
+
+            {mode === 'mixed' && (
+              <div className="grid grid-cols-3 gap-2">
+                {MIXED_FIELDS.map(({ key, label }, i) => (
+                  <Field key={key} label={label}>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoFocus={i === 0}
+                      value={inputs[key]}
+                      onFocus={() => {
+                        setActiveField(key);
+                        setFresh(true);
+                      }}
+                      onChange={(e) => set(key, e.target.value)}
+                      placeholder="0"
+                      className={`field-control numerals text-2xl font-bold ${activeField === key ? 'border-cobalt' : ''}`}
+                    />
+                  </Field>
+                ))}
+              </div>
+            )}
+
+            {needsCustomer && (
+              <Field
+                label={
+                  mode === 'fiado' ? '¿A quién se lo anotas?' : 'Cliente, si una parte va a fiado'
+                }
+              >
+                <select
+                  value=""
+                  onChange={(e) => onSelectCustomer(e.target.value)}
+                  className="field-control"
+                >
+                  <option value="" disabled>
+                    Elige al cliente
+                  </option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.fiadoBalanceCents > 0 ? `, debe ${formatMxn(c.fiadoBalanceCents)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             )}
           </div>
-        </div>
 
-        <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={printTicket}
-            onChange={(e) => setPrintTicket(e.target.checked)}
-            className="h-4 w-4 accent-cobalt"
-          />
-          <Printer className="h-4 w-4 text-ink-muted" />
-          Imprimir ticket
-          {printerStatus !== 'ready' && (
-            <span className="text-ink-faint">(no hay impresora conectada)</span>
+          {showPad && (
+            <NumPad
+              value={inputs[activeField]}
+              onChange={(v) => set(activeField, v)}
+              fresh={fresh}
+              className="content-start"
+            />
           )}
-        </label>
-
-        <ModalActions>
-          <Button variant="ghost" onClick={onClose}>
-            Volver
-          </Button>
-          <Button type="submit" variant="money" size="lg" disabled={!evaluation.ok || submitting}>
-            {submitting ? 'Guardando…' : `Confirmar venta de ${formatMxn(cart.totalCents)}`}
-          </Button>
-        </ModalActions>
-      </form>
-    </Modal>
-  );
-}
-
-export function SaleReceiptModal({
-  sale,
-  changeCents,
-  printNote,
-  onCopyWhatsApp,
-  onClose,
-}: {
-  sale: SaleDto;
-  changeCents: number;
-  printNote: string | null;
-  onCopyWhatsApp: () => void;
-  onClose: () => void;
-}): React.JSX.Element {
-  return (
-    <Modal title={`Venta ${sale.folio} cobrada`} subtitle={`Atendió ${sale.workerName}`} onClose={onClose}>
-      {changeCents > 0 && (
-        <div className="mb-4 flex items-baseline justify-between rounded-xl bg-limon-wash px-4 py-3 text-limon">
-          <span className="text-sm font-bold">Entrega de cambio</span>
-          <span className="numerals text-4xl font-extrabold">{formatMxn(changeCents)}</span>
         </div>
-      )}
-      <pre className="max-h-72 overflow-y-auto rounded-xl border border-line bg-hielo p-4 font-mono text-[13px] leading-snug text-ink">
-        {formatSaleTicketText(sale)}
-      </pre>
-      {printNote && <p className="mt-3 text-sm font-bold text-mango">{printNote}</p>}
-      <ModalActions>
-        <Button onClick={onCopyWhatsApp}>Copiar para WhatsApp</Button>
-        <Button variant="primary" autoFocus onClick={onClose}>
-          Siguiente cliente
-        </Button>
-      </ModalActions>
+
+        <div
+          className={`mt-5 flex min-h-16 items-center justify-between gap-3 rounded-xl px-4 py-2 font-bold ${
+            evaluation.ok ? 'bg-limon-wash text-limon' : 'bg-sunk text-ink'
+          }`}
+        >
+          {evaluation.ok && mode === 'cash' ? (
+            <>
+              Cambio
+              <span className="numerals text-[44px] font-extrabold">
+                {formatMxn(evaluation.changeCents)}
+              </span>
+            </>
+          ) : (
+            <span>{evaluation.ok ? 'Listo para confirmar' : evaluation.reason}</span>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={printTicket && printerStatus === 'ready'}
+              disabled={printerStatus !== 'ready'}
+              onChange={(e) => setPrintTicket(e.target.checked)}
+              className="h-5 w-5 accent-cobalt"
+            />
+            {printerStatus === 'ready'
+              ? 'Imprimir ticket'
+              : 'Sin impresora: puedes copiar el ticket al final'}
+          </label>
+          <ModalActions className="mt-0">
+            <Button variant="ghost" size="lg" onClick={onClose}>
+              Volver
+            </Button>
+            <Button type="submit" variant="money" size="lg" disabled={!evaluation.ok || submitting}>
+              {submitting ? 'Guardando…' : 'Confirmar venta'}
+            </Button>
+          </ModalActions>
+        </div>
+      </form>
     </Modal>
   );
 }

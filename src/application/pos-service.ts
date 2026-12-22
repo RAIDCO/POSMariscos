@@ -2,7 +2,8 @@ import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
 import type { ClockPort, PinPort, PosRepositoryPort, ReceiptPrinterPort } from './ports';
-import { formatCashCutTicketText } from './ticket-format';
+import { PinAuthorizationError, PinGuard } from './pin-guard';
+import type { DateRangeInput } from './store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
@@ -30,23 +31,19 @@ import type {
   WorkerDto,
 } from './types';
 
-export class PinAuthorizationError extends Error {
-  constructor(
-    message: string,
-    public readonly lockedUntilIso?: string | undefined,
-  ) {
-    super(message);
-    this.name = 'PinAuthorizationError';
-  }
-}
+export { PinAuthorizationError };
 
 export class PosService {
+  private readonly pinGuard: PinGuard;
+
   constructor(
     private readonly repo: PosRepositoryPort,
-    private readonly pinPort: PinPort,
+    pinPort: PinPort,
     private readonly printer: ReceiptPrinterPort,
     private readonly clock: ClockPort,
-  ) {}
+  ) {
+    this.pinGuard = new PinGuard(repo, pinPort, clock);
+  }
 
   private requirePin(
     pin: string | undefined,
@@ -55,51 +52,39 @@ export class PosService {
     entity: string | null,
     entityId: string | null,
   ): void {
-    const nowIso = this.clock.nowIso();
-    if (!pin) {
-      this.repo.recordAudit({
-        action: `${action}:denied_missing_pin`,
-        entity,
-        entityId,
-        workerId,
-        pinUsed: false,
-        detail: { reason: 'missing_pin' },
-        nowIso,
-      });
-      throw new PinAuthorizationError('Manager PIN is required for this action');
-    }
-
-    const res = this.pinPort.verifyPin(pin);
-    if (!res.ok) {
-      this.repo.recordAudit({
-        action: `${action}:denied_invalid_pin`,
-        entity,
-        entityId,
-        workerId,
-        pinUsed: false,
-        detail: {
-          reason: res.lockedUntilIso ? 'locked_out' : 'wrong_pin',
-          lockedUntilIso: res.lockedUntilIso ?? null,
-        },
-        nowIso,
-      });
-      throw new PinAuthorizationError(
-        res.lockedUntilIso
-          ? `PIN locked due to failed attempts until ${res.lockedUntilIso}`
-          : 'Invalid manager PIN',
-        res.lockedUntilIso,
-      );
-    }
+    this.pinGuard.require(pin, { action, workerId, entity, entityId });
   }
 
   listWorkers(): WorkerDto[] { return this.repo.listWorkers(); }
   createWorker(name: string): WorkerDto { return this.repo.createWorker(name); }
   listCategories(): CategoryDto[] { return this.repo.listCategories(); }
   createCategory(name: string): CategoryDto { return this.repo.createCategory(name); }
-  listProducts(): ProductDto[] { return this.repo.listProducts(this.clock.nowMs()); }
+  listProducts(): ProductDto[] { return this.repo.listProducts(); }
 
+  /** Changing the price of an existing product needs the PIN, like any other price change. */
   upsertProduct(input: UpsertProductInput): ProductDto {
-    return this.repo.upsertProduct(input, this.clock.nowIso(), this.clock.nowMs());
+    const current = input.id ? this.listProducts().find((p) => p.id === input.id) : undefined;
+    const priceChanged =
+      current !== undefined &&
+      (current.retailPriceCents !== input.retailPriceCents ||
+        current.wholesalePriceCents !== input.wholesalePriceCents);
+    if (!priceChanged) return this.repo.upsertProduct(input, this.clock.nowIso());
+
+    this.requirePin(input.pin, 'product_price_change', input.workerId ?? null, 'product', current.id);
+    const saved = this.repo.upsertProduct(input, this.clock.nowIso());
+    this.repo.recordAudit({
+      action: 'product_price_change',
+      entity: 'product',
+      entityId: current.id,
+      workerId: input.workerId ?? null,
+      pinUsed: true,
+      detail: {
+        before: { retail: current.retailPriceCents, wholesale: current.wholesalePriceCents },
+        after: { retail: saved.retailPriceCents, wholesale: saved.wholesalePriceCents },
+      },
+      nowIso: this.clock.nowIso(),
+    });
+    return saved;
   }
 
   bulkUpdatePrices(input: BulkPriceUpdateInput): ProductDto[] {
@@ -112,7 +97,7 @@ export class PosService {
   createSupplier(name: string, phone: string | null): SupplierDto {
     return this.repo.createSupplier(name, phone, this.clock.nowIso());
   }
-  listActiveBatches(): BatchDto[] { return this.repo.listActiveBatches(this.clock.nowMs()); }
+  listActiveBatches(): BatchDto[] { return this.repo.listActiveBatches(); }
   receivePurchase(input: ReceivePurchaseInput): { purchaseId: string; batchIds: string[] } {
     return this.repo.receivePurchase(input, this.clock.nowIso());
   }
@@ -210,10 +195,7 @@ export class PosService {
   async printCashCutTicket(cashCutId: string): Promise<PrintResultDto> {
     const cut = this.repo.listCashCuts().find((c) => c.id === cashCutId);
     if (!cut) throw new Error(`Cash cut ${cashCutId} not found`);
-    if (!this.printer.printText) {
-      return { printed: false, error: 'Impresión de corte no disponible' };
-    }
-    return this.printer.printText(formatCashCutTicketText(cut), 'Corte de caja');
+    return this.printer.printCashCut(cut);
   }
 
   async printTestTicket(): Promise<PrintResultDto> {
@@ -240,6 +222,9 @@ export class PosService {
   }
 
   listSales(limit?: number): SaleDto[] { return this.repo.listSales(limit); }
+  listSalesInRange(fromIso: string, toIso: string): SaleDto[] {
+    return this.repo.listSalesInRange(fromIso, toIso);
+  }
   listCustomers(): CustomerDto[] { return this.repo.listCustomers(); }
   upsertCustomer(input: { id?: string | undefined; name: string; phone?: string | null | undefined; alwaysWholesale: boolean }): CustomerDto {
     return this.repo.upsertCustomer(input, this.clock.nowIso());
@@ -273,7 +258,16 @@ export class PosService {
     return this.repo.closeCashCut(cashCutId, countedCashCents, this.clock.nowIso());
   }
 
-  getProfitReport(pin: string, workerId: string): ProfitReportDto {
+  addCashMovement(input: {
+    direction: 'in' | 'out';
+    amountCents: Cents;
+    concept: string;
+    workerId: string;
+  }): CashCutDto {
+    return this.repo.addCashMovement(input, this.clock.nowIso());
+  }
+
+  getProfitReport(pin: string, workerId: string, range?: DateRangeInput): ProfitReportDto {
     this.requirePin(pin, 'view_profit_report', workerId, 'reports', null);
     this.repo.recordAudit({
       action: 'view_profit_report',
@@ -281,27 +275,24 @@ export class PosService {
       entityId: null,
       workerId,
       pinUsed: true,
-      detail: {},
+      detail: { fromIso: range?.fromIso ?? null, toIso: range?.toIso ?? null },
       nowIso: this.clock.nowIso(),
     });
-    return this.repo.getProfitReport();
+    return this.repo.getProfitReport(range);
   }
   listAuditLogs(limit?: number): AuditLogDto[] { return this.repo.listAuditLogs(limit); }
   getHealthStatus(): HealthStatusDto { return this.repo.getHealthStatus(this.printer.getStatus()); }
   createBackup(): { backupPath: string; createdAt: string } { return this.repo.createBackup(this.clock.nowIso()); }
-  /** Pushes pending outbox rows to Supabase when configured; otherwise to the local replica. */
+  /** Uploads what is pending. Without a cloud configured it does nothing and everything waits. */
   syncPendingOutbox(): Promise<SyncResultDto> { return this.repo.syncPendingOutbox(this.clock.nowIso()); }
 
   configureCloudSync(input: ConfigureCloudSyncInput): CloudSyncStatusDto {
     this.requirePin(input.pin, 'configure_cloud_sync', input.workerId, 'settings', 'supabase_sync');
-    if (!this.repo.configureCloudSync) throw new Error('Cloud sync configuration not supported');
-    return this.repo.configureCloudSync(input.supabaseUrl, input.supabaseAnonKey, input.workerId, this.clock.nowIso());
+    const { pin: _pin, ...settings } = input;
+    return this.repo.configureCloudSync(settings, this.clock.nowIso());
   }
 
-  async testCloudConnection(): Promise<CloudConnectionTestResultDto> {
-    if (!this.repo.testCloudConnection) {
-      return { ok: true, mode: 'local_replica', latencyMs: 0, message: 'Réplica local en memoria activa.' };
-    }
+  testCloudConnection(): Promise<CloudConnectionTestResultDto> {
     return this.repo.testCloudConnection();
   }
 }

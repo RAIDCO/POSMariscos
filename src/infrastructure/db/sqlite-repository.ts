@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { IdGenPort, PosRepositoryPort } from '../../application/ports';
+import type { DateRangeInput } from '../../application/store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
@@ -11,6 +12,7 @@ import type {
   CloudConnectionTestResultDto,
   CloudSyncStatusDto,
   CompleteSaleInput,
+  ConfigureCloudSyncInput,
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
@@ -26,18 +28,26 @@ import type {
 } from '../../application/types';
 import type { Cents, Milli } from '../../domain/money';
 import type { PaymentMethod, PriceList } from '../../domain/pricing';
+import type { SecretCipher } from '../sync/cloud-credentials';
 import * as cartRepo from './repos/cart-repo';
-import * as cashProfitRepo from './repos/cash-profit-repo';
+import * as cashRepo from './repos/cash-repo';
 import * as catalogRepo from './repos/catalog-repo';
+import * as cloudSyncRepo from './repos/cloud-sync-repo';
 import * as fiadoOrdersRepo from './repos/fiado-orders-repo';
 import * as inventoryRepo from './repos/inventory-repo';
 import * as outboxHelper from './repos/outbox-audit-helper';
+import { getProfitReport } from './repos/profit-repo';
 import * as salesRepo from './repos/sales-repo';
 
 export class SqlitePosRepository implements PosRepositoryPort {
-  private readonly ctx: outboxHelper.DbContext;
+  readonly ctx: outboxHelper.DbContext;
 
-  constructor(db: Database.Database, idGen: IdGenPort, backupDir?: string | undefined) {
+  constructor(
+    db: Database.Database,
+    idGen: IdGenPort,
+    backupDir?: string | undefined,
+    cipher?: SecretCipher | undefined,
+  ) {
     const existingTerminal = db
       .prepare('SELECT id, name FROM terminals LIMIT 1')
       .get() as { id: string; name: string } | undefined;
@@ -51,7 +61,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
       db.prepare('INSERT INTO terminals (id, name) VALUES (?, ?)').run(terminalId, terminalName);
     }
 
-    this.ctx = { db, idGen, terminalId, terminalName, backupDir };
+    this.ctx = { db, idGen, terminalId, terminalName, backupDir, cipher };
   }
 
   getTerminalInfo(): { id: string; name: string } {
@@ -70,11 +80,11 @@ export class SqlitePosRepository implements PosRepositoryPort {
   createCategory(name: string): CategoryDto {
     return catalogRepo.createCategory(this.ctx, name);
   }
-  listProducts(nowMs: number): ProductDto[] {
-    return catalogRepo.listProducts(this.ctx, nowMs);
+  listProducts(): ProductDto[] {
+    return catalogRepo.listProducts(this.ctx);
   }
-  upsertProduct(input: UpsertProductInput, nowIso: string, nowMs: number): ProductDto {
-    return catalogRepo.upsertProduct(this.ctx, input, nowIso, nowMs);
+  upsertProduct(input: UpsertProductInput, nowIso: string): ProductDto {
+    return catalogRepo.upsertProduct(this.ctx, input, nowIso);
   }
   bulkUpdatePrices(updates: BulkPriceUpdateInput['updates'], workerId: string, nowIso: string): void {
     catalogRepo.bulkUpdatePrices(this.ctx, updates, workerId, nowIso);
@@ -86,8 +96,8 @@ export class SqlitePosRepository implements PosRepositoryPort {
   createSupplier(name: string, phone: string | null, nowIso: string): SupplierDto {
     return inventoryRepo.createSupplier(this.ctx, name, phone, nowIso);
   }
-  listActiveBatches(nowMs: number): BatchDto[] {
-    return inventoryRepo.listActiveBatches(this.ctx, nowMs);
+  listActiveBatches(): BatchDto[] {
+    return inventoryRepo.listActiveBatches(this.ctx);
   }
   receivePurchase(input: ReceivePurchaseInput, nowIso: string): { purchaseId: string; batchIds: string[] } {
     return inventoryRepo.receivePurchase(this.ctx, input, nowIso);
@@ -144,6 +154,9 @@ export class SqlitePosRepository implements PosRepositoryPort {
   listSales(limit?: number): SaleDto[] {
     return salesRepo.listSales(this.ctx, limit);
   }
+  listSalesInRange(fromIso: string, toIso: string): SaleDto[] {
+    return salesRepo.listSalesInRange(this.ctx, fromIso, toIso);
+  }
   getSaleById(saleId: string): SaleDto | null {
     return salesRepo.getSaleById(this.ctx, saleId);
   }
@@ -195,20 +208,27 @@ export class SqlitePosRepository implements PosRepositoryPort {
   }
 
   getActiveCashCut(): CashCutDto | null {
-    return cashProfitRepo.getActiveCashCut(this.ctx);
+    return cashRepo.getActiveCashCut(this.ctx);
   }
   listCashCuts(): CashCutDto[] {
-    return cashProfitRepo.listCashCuts(this.ctx);
+    return cashRepo.listCashCuts(this.ctx);
   }
   openCashCut(workerId: string, openingCashCents: Cents, nowIso: string): CashCutDto {
-    return cashProfitRepo.openCashCut(this.ctx, workerId, openingCashCents, nowIso);
+    return cashRepo.openCashCut(this.ctx, workerId, openingCashCents, nowIso);
   }
   closeCashCut(cashCutId: string, countedCashCents: Cents, nowIso: string): CashCutDto {
-    return cashProfitRepo.closeCashCut(this.ctx, cashCutId, countedCashCents, nowIso);
+    return cashRepo.closeCashCut(this.ctx, cashCutId, countedCashCents, nowIso);
   }
 
-  getProfitReport(): ProfitReportDto {
-    return cashProfitRepo.getProfitReport(this.ctx);
+  addCashMovement(
+    input: { direction: 'in' | 'out'; amountCents: Cents; concept: string; workerId: string },
+    nowIso: string,
+  ): CashCutDto {
+    return cashRepo.addCashMovement(this.ctx, input, nowIso);
+  }
+
+  getProfitReport(range?: DateRangeInput): ProfitReportDto {
+    return getProfitReport(this.ctx, range);
   }
   listAuditLogs(limit?: number): AuditLogDto[] {
     return outboxHelper.listAuditLogs(this.ctx, limit);
@@ -231,29 +251,12 @@ export class SqlitePosRepository implements PosRepositoryPort {
     return outboxHelper.createBackup(this.ctx, nowIso);
   }
   syncPendingOutbox(nowIso: string): Promise<SyncResultDto> {
-    return outboxHelper.syncPendingOutboxWithCloud(this.ctx, nowIso);
+    return cloudSyncRepo.syncPendingOutboxWithCloud(this.ctx, nowIso);
   }
-  configureCloudSync(
-    supabaseUrl: string | null,
-    supabaseAnonKey: string | null,
-    workerId: string,
-    nowIso: string,
-  ): CloudSyncStatusDto {
-    return outboxHelper.configureCloudSync(
-      this.ctx,
-      supabaseUrl,
-      supabaseAnonKey,
-      workerId,
-      nowIso,
-    );
+  configureCloudSync(input: Omit<ConfigureCloudSyncInput, 'pin'>, nowIso: string): CloudSyncStatusDto {
+    return cloudSyncRepo.configureCloudSync(this.ctx, input, nowIso);
   }
   testCloudConnection(): Promise<CloudConnectionTestResultDto> {
-    return outboxHelper.testCloudConnection(this.ctx);
-  }
-  applyOutboxRowIdempotently(
-    row: { table_name: string; record_id: string; op: string; payload: string },
-    nowIso: string,
-  ): void {
-    outboxHelper.applyOutboxRowIdempotently(this.ctx, row, nowIso);
+    return cloudSyncRepo.testCloudConnection(this.ctx);
   }
 }

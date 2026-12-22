@@ -1,103 +1,221 @@
 import type {
   CloudConnectionTestResultDto,
   CloudSyncStatusDto,
+  SyncResultDto,
 } from '../../../application/types';
 import {
-  type FetchLike,
-  maskSecretKey,
-  pushRowsToSupabase,
-  readCloudSyncCredentials,
-  saveCloudSyncCredentials,
-  testSupabaseConnection,
-} from '../../sync/supabase-sync-client';
+  readCloudCredentials,
+  saveCloudCredentials,
+  setLastSyncResult,
+} from '../../sync/cloud-credentials';
 import {
-  type DbContext,
-  listPendingOutboxRows,
-  markOutboxRowsSynced,
-  recordAudit,
-  syncPendingOutbox,
-} from './outbox-audit-helper';
+  checkCloud,
+  type CloudEvent,
+  type FetchLike,
+  forgetCloudSession,
+  pushEvents,
+} from '../../sync/supabase-client';
+import { ENQUEUE_EVERYTHING_SQL, SYNCED_TABLES } from '../synced-tables';
+import { type DbContext, recordAudit } from './outbox-audit-helper';
 
-export async function syncPendingOutboxWithCloud(
+/** Records per request. Big enough for a full history upload, small enough for a slow connection. */
+const RECORDS_PER_REQUEST = 300;
+const KEEP_SYNCED_DAYS = 30;
+
+interface PendingRecord {
+  table_name: string;
+  record_id: string;
+  last_id: number;
+}
+
+const knownTables = new Set<string>(SYNCED_TABLES);
+
+/**
+ * One entry per record, however many times it changed. Postgres rejects an upsert that names the
+ * same record twice, so sending the raw queue would get the sync stuck forever.
+ */
+function nextPendingRecords(ctx: DbContext, untilId: number): PendingRecord[] {
+  return ctx.db
+    .prepare(
+      `SELECT table_name, record_id, MAX(id) AS last_id
+       FROM sync_outbox
+       WHERE status = 'pending' AND id <= ?
+       GROUP BY table_name, record_id
+       ORDER BY MIN(id) ASC
+       LIMIT ?`,
+    )
+    .all(untilId, RECORDS_PER_REQUEST) as PendingRecord[];
+}
+
+/** Sends the row as it is right now, so the cloud always ends up with the latest version. */
+function toCloudEvent(ctx: DbContext, record: PendingRecord, nowIso: string): CloudEvent {
+  const row = knownTables.has(record.table_name)
+    ? (ctx.db.prepare(`SELECT * FROM ${record.table_name} WHERE id = ?`).get(record.record_id) as
+        | Record<string, unknown>
+        | undefined)
+    : undefined;
+  return {
+    table_name: record.table_name,
+    record_id: record.record_id,
+    terminal_id: ctx.terminalId,
+    op: row ? 'UPSERT' : 'DELETE',
+    payload: row ?? {},
+    updated_at: nowIso,
+  };
+}
+
+/** Only what was actually sent is marked; a change made meanwhile has a higher id and stays pending. */
+function markSent(ctx: DbContext, records: readonly PendingRecord[], nowIso: string): void {
+  const mark = ctx.db.prepare(
+    `UPDATE sync_outbox SET status = 'synced', synced_at = ?, last_error = NULL
+     WHERE status = 'pending' AND table_name = ? AND record_id = ? AND id <= ?`,
+  );
+  ctx.db.transaction(() => {
+    for (const r of records) mark.run(nowIso, r.table_name, r.record_id, r.last_id);
+  })();
+}
+
+function markFailed(ctx: DbContext, records: readonly PendingRecord[], error: string): void {
+  const mark = ctx.db.prepare(
+    `UPDATE sync_outbox SET retry_count = retry_count + 1, last_error = ?
+     WHERE status = 'pending' AND table_name = ? AND record_id = ? AND id <= ?`,
+  );
+  ctx.db.transaction(() => {
+    for (const r of records) mark.run(error, r.table_name, r.record_id, r.last_id);
+  })();
+}
+
+const running = new WeakMap<DbContext['db'], Promise<SyncResultDto>>();
+
+/** The timer and the "Subir ahora" button can coincide; the second one joins the first. */
+export function syncPendingOutboxWithCloud(
   ctx: DbContext,
   nowIso: string,
   fetchFn: FetchLike = fetch,
-): Promise<{ syncedCount: number; mode: 'supabase_live' | 'local_replica'; error?: string }> {
-  const creds = readCloudSyncCredentials(ctx.db);
-  if (!creds.supabaseUrl || !creds.supabaseKey) {
-    const localRes = syncPendingOutbox(ctx, nowIso);
-    return { syncedCount: localRes.syncedCount, mode: 'local_replica' };
+): Promise<SyncResultDto> {
+  const current = running.get(ctx.db);
+  if (current) return current;
+  const run = syncAllPending(ctx, nowIso, fetchFn).finally(() => running.delete(ctx.db));
+  running.set(ctx.db, run);
+  return run;
+}
+
+async function syncAllPending(
+  ctx: DbContext,
+  nowIso: string,
+  fetchFn: FetchLike,
+): Promise<SyncResultDto> {
+  const creds = readCloudCredentials(ctx.db, ctx.cipher);
+  // Without a cloud nothing is marked: everything waits, and goes up the day it is connected.
+  if (!creds.supabaseUrl || !creds.supabaseKey) return { syncedCount: 0, mode: 'not_configured' };
+
+  let syncedCount = 0;
+  // What is pending now; changes that arrive while uploading wait for the next run.
+  const { until } = ctx.db
+    .prepare(`SELECT COALESCE(MAX(id), 0) AS until FROM sync_outbox WHERE status = 'pending'`)
+    .get() as { until: number };
+
+  for (;;) {
+    const records = nextPendingRecords(ctx, until);
+    if (records.length === 0) break;
+
+    const events = records.map((r) => toCloudEvent(ctx, r, nowIso));
+    const res = await pushEvents(creds, events, fetchFn);
+    if (!res.ok) {
+      markFailed(ctx, records, res.error);
+      setLastSyncResult(ctx.db, { error: res.error }, nowIso);
+      return { syncedCount, mode: 'supabase_live', error: res.error };
+    }
+    markSent(ctx, records, nowIso);
+    syncedCount += records.length;
   }
 
-  const pending = listPendingOutboxRows(ctx);
-  if (pending.length === 0) {
-    return { syncedCount: 0, mode: 'supabase_live' };
-  }
-
-  const pushRes = await pushRowsToSupabase(
-    creds.supabaseUrl,
-    creds.supabaseKey,
-    ctx.terminalId,
-    pending,
-    nowIso,
-    fetchFn,
-  );
-
-  const setLastError = (message: string) =>
-    ctx.db
-      .prepare(
-        `INSERT INTO settings (key, value, updated_at)
-         VALUES ('last_cloud_sync_error', ?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      )
-      .run(message, nowIso);
-
-  if (!pushRes.ok) {
-    const errMsg = pushRes.error ?? 'Error de red al conectar con Supabase';
-    const bump = ctx.db.prepare(
-      `UPDATE sync_outbox SET retry_count = retry_count + 1, last_error = ? WHERE id = ? AND status = 'pending'`,
-    );
-    ctx.db.transaction(() => {
-      for (const row of pending) bump.run(errMsg, row.id);
-    })();
-    setLastError(errMsg);
-    return { syncedCount: 0, mode: 'supabase_live', error: errMsg };
-  }
-
-  // Only the rows that were actually sent are marked; anything enqueued meanwhile stays pending.
-  const syncedCount = markOutboxRowsSynced(ctx, pending, nowIso);
-  setLastError('');
+  setLastSyncResult(ctx.db, { syncedAt: nowIso }, nowIso);
+  const keepFrom = new Date(Date.parse(nowIso) - KEEP_SYNCED_DAYS * 86_400_000).toISOString();
+  ctx.db.prepare(`DELETE FROM sync_outbox WHERE status = 'synced' AND synced_at < ?`).run(keepFrom);
   return { syncedCount, mode: 'supabase_live' };
+}
+
+/** Keeps the queue small while there is no cloud: only the last change of each record matters. */
+export function compactOutbox(ctx: DbContext): void {
+  ctx.db.exec(`
+    DELETE FROM sync_outbox
+    WHERE status = 'pending' AND id NOT IN (
+      SELECT MAX(id) FROM sync_outbox WHERE status = 'pending' GROUP BY table_name, record_id
+    );`);
 }
 
 export function configureCloudSync(
   ctx: DbContext,
-  supabaseUrl: string | null,
-  supabaseAnonKey: string | null,
-  workerId: string,
+  input: {
+    supabaseUrl: string | null;
+    supabaseAnonKey: string | null;
+    email?: string | null | undefined;
+    password?: string | null | undefined;
+    workerId: string;
+  },
   nowIso: string,
 ): CloudSyncStatusDto {
-  const status = saveCloudSyncCredentials(ctx.db, supabaseUrl, supabaseAnonKey, nowIso);
+  const before = readCloudCredentials(ctx.db, ctx.cipher);
+  forgetCloudSession(before);
+  const status = saveCloudCredentials(
+    ctx.db,
+    {
+      supabaseUrl: input.supabaseUrl,
+      supabaseKey: input.supabaseAnonKey,
+      email: input.email,
+      password: input.password,
+    },
+    nowIso,
+    ctx.cipher,
+  );
+  forgetCloudSession(readCloudCredentials(ctx.db, ctx.cipher));
+
+  if (status.supabaseUrl && before.supabaseUrl && status.supabaseUrl !== before.supabaseUrl) {
+    // A different project starts empty, so it needs the whole history, not just what is new.
+    ctx.db.transaction(() => {
+      ctx.db.exec('DELETE FROM sync_outbox;');
+      ctx.db.exec(ENQUEUE_EVERYTHING_SQL);
+    })();
+  }
+
   recordAudit(ctx, {
     action: 'configure_cloud_sync',
     entity: 'settings',
     entityId: 'supabase_sync',
-    workerId,
+    workerId: input.workerId,
     pinUsed: true,
     detail: {
       configured: status.configured,
       supabaseUrl: status.supabaseUrl,
-      maskedApiKey: maskSecretKey(supabaseAnonKey),
+      maskedApiKey: status.maskedApiKey,
+      passwordChanged: Boolean(input.password),
     },
     nowIso,
   });
   return status;
 }
 
-export function testCloudConnection(
+export async function testCloudConnection(
   ctx: DbContext,
-  fetchFn?: FetchLike,
+  fetchFn: FetchLike = fetch,
 ): Promise<CloudConnectionTestResultDto> {
-  return testSupabaseConnection(ctx.db, fetchFn);
+  const creds = readCloudCredentials(ctx.db, ctx.cipher);
+  if (!creds.supabaseUrl || !creds.supabaseKey) {
+    return {
+      ok: false,
+      mode: 'not_configured',
+      latencyMs: 0,
+      message: 'Todavía no hay nube conectada. Todo se guarda en esta computadora.',
+    };
+  }
+  const start = Date.now();
+  const res = await checkCloud(creds, fetchFn);
+  const latencyMs = Math.max(1, Date.now() - start);
+  return {
+    ok: res.ok,
+    mode: 'supabase_live',
+    latencyMs,
+    message: res.ok ? 'Conexión correcta. Las ventas ya se pueden subir.' : res.error,
+  };
 }
-

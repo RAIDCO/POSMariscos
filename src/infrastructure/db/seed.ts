@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { PosRepositoryPort } from '../../application/ports';
 
+/** Sample store for trying the app. Ajustes > Negocio clears it before real use. */
 export function seedMariscosDatabaseIfEmpty(
   db: Database.Database,
   repo: PosRepositoryPort,
@@ -40,7 +41,6 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 24500, // $245.00/kg menudeo
       wholesalePriceCents: 21800, // $218.00/kg mayoreo
       minStockMilli: 15000, // 15 kg min
-      maxDaysInStock: 4,
       fastKey: true,
       presentations: [
         { name: 'Medio Kilo (500 g)', qtyMilli: 500 },
@@ -49,7 +49,6 @@ export function seedMariscosDatabaseIfEmpty(
       ],
     },
     nowIso,
-    nowMs,
   );
 
   const camaronPacotilla = repo.upsertProduct(
@@ -61,7 +60,6 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 26000,
       wholesalePriceCents: 23500,
       minStockMilli: 10000,
-      maxDaysInStock: 4,
       fastKey: true,
       presentations: [
         { name: 'Medio Kilo (500 g)', qtyMilli: 500 },
@@ -69,7 +67,6 @@ export function seedMariscosDatabaseIfEmpty(
       ],
     },
     nowIso,
-    nowMs,
   );
 
   const fileteTilapia = repo.upsertProduct(
@@ -81,7 +78,6 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 13500,
       wholesalePriceCents: 11500,
       minStockMilli: 12000,
-      maxDaysInStock: 3, // Will trigger aging alert on 5-day-old batch!
       fastKey: true,
       presentations: [
         { name: 'Caja 10 kg', qtyMilli: 10000 },
@@ -89,7 +85,6 @@ export function seedMariscosDatabaseIfEmpty(
       ],
     },
     nowIso,
-    nowMs,
   );
 
   const cevichePescado = repo.upsertProduct(
@@ -101,12 +96,10 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 12500,
       wholesalePriceCents: 10800,
       minStockMilli: 8000,
-      maxDaysInStock: 2,
       fastKey: true,
       presentations: [{ name: 'Medio Kilo (500 g)', qtyMilli: 500 }],
     },
     nowIso,
-    nowMs,
   );
 
   const pulpoCocido = repo.upsertProduct(
@@ -117,13 +110,11 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 34000,
       wholesalePriceCents: 31000,
-      minStockMilli: 6000, // Will trigger low stock alert with 2.5 kg!
-      maxDaysInStock: 4,
+      minStockMilli: 6000, // 2.5 kg in stock, so it shows up under "Por surtir"
       fastKey: true,
       presentations: [{ name: 'Caja Peso Variable', qtyMilli: null }],
     },
     nowIso,
-    nowMs,
   );
 
   const surimiBarra = repo.upsertProduct(
@@ -135,7 +126,6 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 11800,
       wholesalePriceCents: 9800,
       minStockMilli: 10000,
-      maxDaysInStock: 14,
       fastKey: true,
       presentations: [
         { name: 'Paquete 500 g', qtyMilli: 500 },
@@ -143,7 +133,6 @@ export function seedMariscosDatabaseIfEmpty(
       ],
     },
     nowIso,
-    nowMs,
   );
 
   const salsaHuichol = repo.upsertProduct(
@@ -155,12 +144,10 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 2800,
       wholesalePriceCents: 2300,
       minStockMilli: 12000, // 12 pzas
-      maxDaysInStock: null,
       fastKey: true,
       presentations: [{ name: 'Caja 24 piezas', qtyMilli: 24000 }],
     },
     nowIso,
-    nowMs,
   );
 
   const tostadasCharola = repo.upsertProduct(
@@ -172,13 +159,25 @@ export function seedMariscosDatabaseIfEmpty(
       retailPriceCents: 4500,
       wholesalePriceCents: 3900,
       minStockMilli: 10000,
-      maxDaysInStock: null,
       fastKey: true,
       presentations: [{ name: 'Caja 15 paquetes', qtyMilli: 15000 }],
     },
     nowIso,
-    nowMs,
   );
+
+  // Where things live. Salsas and tostadas are on a shelf, so they have no fridge.
+  const fridges = db.prepare('SELECT id FROM fridges WHERE active = 1 ORDER BY sort_order').all() as {
+    id: string;
+  }[];
+  const place = db.prepare('UPDATE products SET fridge_id = ? WHERE id = ?');
+  const layout = [
+    [camaronGrande, camaronPacotilla],
+    [fileteTilapia, cevichePescado, pulpoCocido],
+    [surimiBarra],
+  ];
+  layout.forEach((products, i) => {
+    for (const p of products) place.run(fridges[i]?.id ?? null, p.id);
+  });
 
   // 5. Initial Purchases & Batches
   repo.receivePurchase(
@@ -188,14 +187,14 @@ export function seedMariscosDatabaseIfEmpty(
         { productId: camaronGrande.id, qtyMilli: 29400, costTotalCents: 514500 }, // 3 boxes weighed at 29.4 kg ($175/kg cost)
         { productId: camaronPacotilla.id, qtyMilli: 15000, costTotalCents: 285000 }, // 15 kg ($190/kg cost)
         { productId: cevichePescado.id, qtyMilli: 12000, costTotalCents: 102000 }, // 12 kg ($85/kg cost)
-        { productId: pulpoCocido.id, qtyMilli: 2500, costTotalCents: 62500 }, // 2.5 kg -> low stock alert!
+        { productId: pulpoCocido.id, qtyMilli: 2500, costTotalCents: 62500 }, // 2.5 kg
         { productId: surimiBarra.id, qtyMilli: 24000, costTotalCents: 192000 }, // 2 boxes of 12 kg ($80/kg cost)
       ],
     },
     oneDayAgoIso,
   );
 
-  // Older batch of Filete de Tilapia received 5 days ago to demonstrate the fridge aging warning!
+  // An older entry, so the log has more than one day in it.
   repo.receivePurchase(
     {
       supplierId: supPacifico.id,
@@ -204,7 +203,7 @@ export function seedMariscosDatabaseIfEmpty(
     fiveDaysAgoIso,
   );
 
-  // Salsas & Tostadas with expiry dates
+  // Salsas & Tostadas
   repo.receivePurchase(
     {
       supplierId: supGolfo.id,
@@ -213,13 +212,11 @@ export function seedMariscosDatabaseIfEmpty(
           productId: salsaHuichol.id,
           qtyMilli: 48000, // 2 boxes of 24 pzas
           costTotalCents: 86400,
-          expiresAt: '2027-06-30',
         },
         {
           productId: tostadasCharola.id,
           qtyMilli: 30000, // 30 packs
           costTotalCents: 90000,
-          expiresAt: '2027-02-15',
         },
       ],
     },
@@ -278,5 +275,8 @@ export function seedMariscosDatabaseIfEmpty(
      VALUES ('seed-fiado-1', ?, NULL, 'charge', 48000, NULL, ?)`,
   ).run(donaRosa.id, oneDayAgoIso);
   db.prepare(`UPDATE customers SET fiado_balance_cents = 48000 WHERE id = ?`).run(donaRosa.id);
-}
 
+  db.prepare(
+    `INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('demo_data', '1', ?)`,
+  ).run(nowIso);
+}

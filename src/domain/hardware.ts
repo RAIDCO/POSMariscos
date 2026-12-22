@@ -30,8 +30,8 @@ export function normalizeScaleProtocol(raw: string | undefined): ScaleProtocol {
 }
 
 /**
- * Command byte(s) sent over RS-232 to request the current weight.
- * Torrey PCR / L-PCR / L-EQ series respond immediately to ASCII 'P' (0x50).
+ * Byte sent to ask for the weight. Torrey PCR scales are expected to answer an ASCII 'P' (0x50);
+ * confirm it with the real scale in Ajustes > Equipo, which also tries scales that talk on their own.
  */
 export function getScalePollCommand(protocol: ScaleProtocol): Uint8Array | null {
   if (protocol === 'TORREY_PCR') {
@@ -78,98 +78,64 @@ export function extractSerialFrames(
 }
 
 export type ActivePosScreenContext =
-  | { tab: 'sales'; modal?: 'weight' | 'checkout' | 'none' }
+  | { tab: 'sales' }
   | {
       tab: 'inventory';
-      subTab: 'alerts' | 'catalog' | 'purchase' | 'adjust' | 'bulk_prices' | 'new_product';
+      subTab: 'fridges' | 'catalog' | 'log' | 'purchase' | 'adjust' | 'prices' | 'product';
     }
-  | { tab: 'fiado'; subTab: 'accounts' | 'new_customer' }
+  | { tab: 'fiado'; subTab: 'accounts' | 'customer' }
   | { tab: 'orders'; subTab: 'list' | 'new_order' }
-  | { tab: 'management'; subTab: 'cash_cut' | 'sales' | 'profit' | 'system' };
+  | { tab: 'cash'; subTab: 'cut' | 'sales' | 'profit' }
+  | {
+      tab: 'settings';
+      subTab: 'hardware' | 'business' | 'people' | 'cloud' | 'history';
+    };
 
 export type BarcodeRoutingDecision =
   | { action: 'ADD_TO_ACTIVE_CART'; barcode: string }
   | { action: 'SELECT_PURCHASE_PRODUCT'; barcode: string }
   | { action: 'SELECT_ADJUST_PRODUCT'; barcode: string }
-  | { action: 'FILTER_CATALOG_BY_BARCODE'; barcode: string }
+  | { action: 'OPEN_PRODUCT'; barcode: string }
   | { action: 'FILL_NEW_PRODUCT_BARCODE'; barcode: string }
   | { action: 'ADD_TO_NEW_ORDER'; barcode: string }
+  | { action: 'TEST_SCANNER'; barcode: string }
   | { action: 'IGNORE'; reason: string };
 
-/**
- * Determines whether the digital scale (báscula Torrey PCR) should actively poll/listen
- * and offer weight capture on the current screen.
- */
-export function isScaleActiveInScreen(ctx: ActivePosScreenContext): {
-  active: boolean;
-  purpose: string;
-} {
-  if (ctx.tab === 'sales') {
-    return {
-      active: true,
-      purpose:
-        ctx.modal === 'weight'
-          ? 'Capturando peso directo de la Torrey PCR para el producto seleccionado'
-          : 'Lista para pesar mariscos en mostrador (Vender)',
-    };
-  }
-  if (ctx.tab === 'inventory' && ctx.subTab === 'purchase') {
-    return {
-      active: true,
-      purpose: 'Lista para pesar cajas variables o kilos recibidos de proveedor',
-    };
-  }
-  if (ctx.tab === 'inventory' && ctx.subTab === 'adjust') {
-    return {
-      active: true,
-      purpose: 'Lista para pesar merma, deshielo o consumo para casa',
-    };
-  }
-  if (ctx.tab === 'orders' && ctx.subTab === 'new_order') {
-    return {
-      active: true,
-      purpose: 'Lista para pesar apartado de pedido especial',
-    };
-  }
-  return {
-    active: false,
-    purpose: 'En espera (se activa automáticamente en Vender, Compras y Merma)',
-  };
+/** The scale is only asked for its weight on screens where something gets weighed. */
+export function isScaleActiveInScreen(ctx: ActivePosScreenContext): boolean {
+  if (ctx.tab === 'sales') return true;
+  if (ctx.tab === 'inventory') return ctx.subTab === 'purchase' || ctx.subTab === 'adjust';
+  if (ctx.tab === 'orders') return ctx.subTab === 'new_order';
+  return ctx.tab === 'settings' && ctx.subTab === 'hardware';
 }
 
-/**
- * Determines what scanning a barcode with the USB/Serial scanner does
- * depending on which screen the worker currently has open.
- */
+/** What scanning a barcode does, depending on the screen that is open. */
 export function resolveBarcodeScanRouting(
   rawBarcode: string,
   ctx: ActivePosScreenContext,
 ): BarcodeRoutingDecision {
   const barcode = rawBarcode.trim();
-  if (barcode.length < 3) {
-    return { action: 'IGNORE', reason: 'Código demasiado corto' };
-  }
+  if (barcode.length < 3)
+    return {
+      action: 'IGNORE',
+      reason: 'El código salió demasiado corto. Pásalo otra vez.',
+    };
 
-  switch (ctx.tab) {
-    case 'sales':
-      return { action: 'ADD_TO_ACTIVE_CART', barcode };
-    case 'inventory':
-      if (ctx.subTab === 'purchase') return { action: 'SELECT_PURCHASE_PRODUCT', barcode };
-      if (ctx.subTab === 'adjust') return { action: 'SELECT_ADJUST_PRODUCT', barcode };
-      if (ctx.subTab === 'new_product') return { action: 'FILL_NEW_PRODUCT_BARCODE', barcode };
-      return { action: 'FILTER_CATALOG_BY_BARCODE', barcode };
-    case 'orders':
-      if (ctx.subTab === 'new_order') return { action: 'ADD_TO_NEW_ORDER', barcode };
-      return {
-        action: 'IGNORE',
-        reason: 'Abre "Nuevo pedido" o "Vender" para usar el lector de barras',
-      };
-    default:
-      return {
-        action: 'IGNORE',
-        reason: 'El lector de código de barras opera en Vender, Inventario y Pedidos',
-      };
+  if (ctx.tab === 'sales') return { action: 'ADD_TO_ACTIVE_CART', barcode };
+  if (ctx.tab === 'inventory') {
+    if (ctx.subTab === 'purchase') return { action: 'SELECT_PURCHASE_PRODUCT', barcode };
+    if (ctx.subTab === 'adjust') return { action: 'SELECT_ADJUST_PRODUCT', barcode };
+    if (ctx.subTab === 'product') return { action: 'FILL_NEW_PRODUCT_BARCODE', barcode };
+    return { action: 'OPEN_PRODUCT', barcode };
   }
+  if (ctx.tab === 'orders' && ctx.subTab === 'new_order')
+    return { action: 'ADD_TO_NEW_ORDER', barcode };
+  if (ctx.tab === 'settings' && ctx.subTab === 'hardware')
+    return { action: 'TEST_SCANNER', barcode };
+  return {
+    action: 'IGNORE',
+    reason: 'Para usar el lector, abre Vender o Inventario.',
+  };
 }
 
 const OVERLOAD_PATTERN = /^(?:[-=]{4,}|E{3,}|O[VL]|OVER|HH\.?HH|FULL)$/i;
@@ -287,6 +253,19 @@ export function createScaleStabilityTracker(
       consecutive = 0;
     },
   };
+}
+
+/** Serial speeds to try when looking for a scale, most common first. */
+export const SCALE_BAUD_RATES = [9600, 4800, 2400, 19200] as const;
+
+/**
+ * True for text that can only be a weight ("ST,GS,+  1.250kg", "  1.250 kg", "0.000"). Stricter
+ * than the parser on purpose: at the wrong speed a port delivers garbage that may contain digits.
+ */
+export function looksLikeWeightFrame(frame: string): boolean {
+  return /^(?:[A-Z]{1,4}[,\s]*)*[+-]?\s*\d{1,3}\.\d{1,4}\s*(?:kg|g|gr|lb|lbs)?$/i.test(
+    frame.trim(),
+  );
 }
 
 /** Subtracts a software container tare (bag/tray) from a gross weight without going below zero. */

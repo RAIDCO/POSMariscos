@@ -57,7 +57,6 @@ describe('Golden Scenario: Full Day at the Seafood Market (Hand-Written Oracle)'
       retailPriceCents: 22_000,
       wholesalePriceCents: 19_500,
       minStockMilli: 5000,
-      maxDaysInStock: 4,
       fastKey: true,
     });
 
@@ -189,7 +188,6 @@ describe('Property-Based Stateful SQLite Invariants (fast-check)', () => {
             retailPriceCents: 20_000,
             wholesalePriceCents: 18_000,
             minStockMilli: 1000,
-            maxDaysInStock: 4,
             fastKey: true,
           });
 

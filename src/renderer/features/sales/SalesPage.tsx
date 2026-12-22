@@ -1,20 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ShoppingBasket } from 'lucide-react';
 import { formatSaleTicketText } from '../../../application/ticket-format';
+import type { BusinessProfileDto } from '../../../application/store-types';
 import type {
-  CartDto, CartItemDto, CategoryDto, CustomerDto, PresentationDto, ProductDto, SaleDto,
+  CartDto,
+  CartItemDto,
+  CategoryDto,
+  CustomerDto,
+  ProductDto,
 } from '../../../application/types';
-import { formatMxn } from '../../../domain/format';
 import type { PaymentLine, PriceList } from '../../../domain/pricing';
 import { posClient } from '../../api';
 import type { PrinterStatus } from '../../components/hardware/HardwareContext';
+import type { Notify } from '../../components/layout/navigation-types';
+import { searchProducts } from '../../components/products/product-search';
 import { errorMessage } from '../../error-messages';
 import { findByBarcode, resolveScanAction } from './barcode-lookup';
-import { ProductCatalogGrid } from './ProductCatalogGrid';
-import {
-  CheckoutModal, PriceOverrideModal, SaleReceiptModal, WeightQuantityModal,
-} from './SalesModals';
-import { lineKey, WorkerCartPanel } from './WorkerCartPanel';
+import { CheckoutModal } from './CheckoutModal';
+import { MobileCartBar } from './MobileCartBar';
+import { PriceOverrideModal } from './PriceOverrideModal';
+import { EVERYTHING, FAVORITES, ProductCatalogGrid } from './ProductCatalogGrid';
+import { type Receipt, ReceiptModal } from './ReceiptModal';
+import { WeighModal, type WeighTarget } from './WeighModal';
+import { useCartActions } from './useCartActions';
+import { useSalesShortcuts } from './useSalesShortcuts';
+import { WorkerCartPanel } from './WorkerCartPanel';
 
 export interface ScanRequest {
   barcode: string;
@@ -31,90 +40,69 @@ interface SalesPageProps {
   customers: CustomerDto[];
   printerStatus: PrinterStatus;
   scanRequest: ScanRequest | null;
+  business: BusinessProfileDto;
+  cashOpen: boolean;
+  onOpenCash: () => void;
+  onRestock: (productId: string) => void;
+  onNewProduct: () => void;
   onRefresh: () => Promise<void>;
-  onNotify: (msg: string, kind?: 'success' | 'error') => void;
-}
-
-interface Receipt {
-  sale: SaleDto;
-  changeCents: number;
-  printNote: string | null;
+  onNotify: Notify;
 }
 
 export function SalesPage({
-  carts, activeCartId, onSelectCart, onCreateWorker, products, categories, customers,
-  printerStatus, scanRequest, onRefresh, onNotify,
+  carts,
+  activeCartId,
+  onSelectCart,
+  onCreateWorker,
+  products,
+  categories,
+  customers,
+  printerStatus,
+  scanRequest,
+  business,
+  cashOpen,
+  onOpenCash,
+  onRestock,
+  onNewProduct,
+  onRefresh,
+  onNotify,
 }: SalesPageProps): React.JSX.Element {
   const activeCart = carts.find((c) => c.id === activeCartId) ?? carts[0];
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('FAST');
+  const [selectedCategoryId, setSelectedCategoryId] = useState(FAVORITES);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [mobileCartOpen, setMobileCartOpen] = useState<boolean>(false);
-  const [weighTarget, setWeighTarget] = useState<{
-    product: ProductDto; pres: PresentationDto | null; mode?: 'add' | 'replace'; initialQtyMilli?: number;
-  } | null>(null);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [weighTarget, setWeighTarget] = useState<WeighTarget | null>(null);
   const [overrideItem, setOverrideItem] = useState<CartItemDto | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [flashToken, setFlashToken] = useState<string | null>(null);
-  const flashCounter = useRef(0);
+  const { run, setLine, flashToken } = useCartActions(carts, activeCart, onRefresh, onNotify);
 
   const modalOpen = Boolean(weighTarget || overrideItem || checkoutOpen || receipt);
-
-  const run = useCallback(
-    async (action: () => Promise<unknown>): Promise<boolean> => {
-      try {
-        await action();
-        await onRefresh();
-        return true;
-      } catch (err) {
-        onNotify(errorMessage(err), 'error');
-        return false;
-      }
-    },
-    [onRefresh, onNotify],
-  );
-
-  const setCartLineQty = useCallback(
-    async (product: ProductDto, qtyMilli: number, presentationId: string | null, mode: 'add' | 'replace' = 'add'): Promise<boolean> => {
-      if (!activeCart) return false;
-      const existing = activeCart.items.find((i) => i.productId === product.id && i.presentationId === presentationId);
-      const nextQty = mode === 'replace' ? qtyMilli : (existing?.qtyMilli ?? 0) + qtyMilli;
-      const ok = await run(() => posClient.upsertCartItem(activeCart.id, product.id, presentationId, nextQty));
-      if (ok) {
-        flashCounter.current += 1;
-        setFlashToken(`${lineKey(product.id, presentationId)}#${flashCounter.current}`);
-      }
-      return ok;
-    },
-    [activeCart, run],
-  );
-
-  const addToCart = useCallback(
-    (product: ProductDto, addMilli: number, presentationId: string | null) =>
-      setCartLineQty(product, addMilli, presentationId, 'add'),
-    [setCartLineQty],
-  );
 
   /** One path for every barcode: the global USB scanner and Enter in the search box. */
   const handleBarcode = useCallback(
     async (code: string): Promise<boolean> => {
-      const match = findByBarcode(products, code);
-      if (!match) {
-        onNotify(`El código ${code} no está en el catálogo.`, 'error');
+      if (checkoutOpen || overrideItem) {
+        onNotify('Termina lo que tienes abierto y vuelve a pasar el producto.', 'error');
         return false;
       }
+      const match = findByBarcode(products, code);
+      if (!match) {
+        onNotify(`El código ${code} no está registrado. Agrégalo en Inventario.`, 'error');
+        return false;
+      }
+      setReceipt(null);
       const action = resolveScanAction(match);
       if (action.kind === 'weigh') {
         setWeighTarget({ product: match.product, pres: action.presentation });
         return true;
       }
-      const ok = await addToCart(match.product, action.addMilli, action.presentationId);
-      if (ok) onNotify(`Agregado a la cuenta de ${activeCart?.workerName ?? ''}: ${match.product.name}`);
-      return ok;
+      setWeighTarget(null);
+      return setLine(match.product, action.addMilli, action.presentationId, 'add');
     },
-    [products, addToCart, onNotify, activeCart?.workerName],
+    [products, setLine, onNotify, checkoutOpen, overrideItem],
   );
 
   const handledScan = useRef<number | null>(null);
@@ -124,67 +112,63 @@ export function SalesPage({
     void handleBarcode(scanRequest.barcode);
   }, [scanRequest, handleBarcode]);
 
-  const openCheckout = useCallback(() => {
+  const togglePriceList = (list: PriceList) => {
+    if (activeCart) void run(() => posClient.setCartPriceList(activeCart.id, list));
+  };
+  const openCheckout = () => {
     if (!activeCart || activeCart.items.length === 0) return;
     setMobileCartOpen(false);
     setCheckoutOpen(true);
-  }, [activeCart]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (modalOpen || !activeCart) return;
-      if (e.key === 'F2') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      } else if (e.key === 'F4') {
-        e.preventDefault();
-        const next: PriceList = activeCart.priceList === 'retail' ? 'wholesale' : 'retail';
-        void run(() => posClient.setCartPriceList(activeCart.id, next));
-      } else if (e.key === 'F9') {
-        e.preventDefault();
-        openCheckout();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeCart, modalOpen, run, openCheckout]);
+  };
+  useSalesShortcuts(!modalOpen, {
+    onSearch: () => searchInputRef.current?.focus(),
+    onTogglePriceList: () =>
+      togglePriceList(activeCart?.priceList === 'retail' ? 'wholesale' : 'retail'),
+    onCheckout: openCheckout,
+  });
 
   if (!activeCart) {
     return <div className="p-8 text-ink-muted">No hay cuentas abiertas.</div>;
   }
 
-  const q = searchQuery.toLowerCase().trim();
-  const filteredProducts = products.filter((p) => {
-    if (q) return p.name.toLowerCase().includes(q) || (p.barcode ?? '').includes(q);
-    if (selectedCategoryId === 'FAST') return p.fastKey;
-    if (selectedCategoryId === 'ALL') return true;
-    return p.categoryId === selectedCategoryId;
-  });
+  const searching = searchQuery.trim() !== '';
+  const favorites = products.filter((p) => p.fastKey);
+  const category =
+    selectedCategoryId === FAVORITES && favorites.length === 0 ? EVERYTHING : selectedCategoryId;
+  const shownProducts = searching
+    ? searchProducts(products, searchQuery)
+    : category === FAVORITES
+      ? favorites
+      : products.filter((p) => category === EVERYTHING || p.categoryId === category);
 
-  const handleSearchKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter' || !q) return;
-    e.preventDefault();
-    if (/^\d{4,}$/.test(searchQuery.trim())) {
-      if (await handleBarcode(searchQuery.trim())) setSearchQuery('');
-    } else if (filteredProducts.length === 1 && filteredProducts[0]) {
-      setWeighTarget({ product: filteredProducts[0], pres: null });
+  const handleSearchEnter = async () => {
+    const text = searchQuery.trim();
+    if (!text) return;
+    if (/^\d{4,}$/.test(text)) {
+      if (await handleBarcode(text)) setSearchQuery('');
+    } else if (shownProducts[0]) {
+      setWeighTarget({ product: shownProducts[0], pres: null });
     }
   };
 
-  const handleConfirmSale = async (payments: PaymentLine[], printTicket: boolean, changeCents: number) => {
+  const handleConfirmSale = async (
+    payments: PaymentLine[],
+    printTicket: boolean,
+    changeCents: number,
+  ) => {
     try {
       const { sale, printResult } = await posClient.completeSale({
-        cartId: activeCart.id, payments, printReceipt: printTicket,
+        cartId: activeCart.id,
+        payments,
+        printReceipt: printTicket,
       });
       setCheckoutOpen(false);
-      const printNote = !printTicket
-        ? null
-        : printResult.error
-          ? `El ticket no se imprimió (${printResult.error}). La venta sí quedó guardada.`
-          : printerStatus !== 'ready'
-            ? 'No hay impresora conectada: el ticket no salió en papel.'
-            : null;
-      setReceipt({ sale, changeCents, printNote });
+      const printProblem =
+        printTicket && printerStatus === 'ready' && !printResult.printed
+          ? `El ticket no salió en papel${printResult.error ? ` (${errorMessage(printResult.error)})` : ''}. La venta sí quedó guardada.`
+          : null;
+      setReceipt({ sale, changeCents, printProblem });
+      setSearchQuery('');
       await onRefresh();
     } catch (err) {
       onNotify(errorMessage(err), 'error');
@@ -194,43 +178,40 @@ export function SalesPage({
   return (
     <div className="relative flex h-full flex-col overflow-hidden lg:flex-row">
       <ProductCatalogGrid
-        products={filteredProducts}
-        categories={categories}
-        priceList={activeCart.priceList}
-        selectedCategoryId={selectedCategoryId}
-        onSelectCategory={setSelectedCategoryId}
+        products={shownProducts}
+        categories={categories.filter((c) => products.some((p) => p.categoryId === c.id))}
+        hasFavorites={favorites.length > 0}
+        cart={activeCart}
+        selectedCategoryId={category}
+        onSelectCategory={(id) => {
+          setSearchQuery('');
+          setSelectedCategoryId(id);
+        }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onSearchKeyDown={(e) => void handleSearchKeyDown(e)}
-        onQuickAdd={(prod, milli, presId) => void addToCart(prod, milli, presId)}
+        onSearchEnter={() => void handleSearchEnter()}
+        onQuickAdd={(prod, milli, presId) => void setLine(prod, milli, presId, 'add')}
+        onOpenProduct={(product, pres) => setWeighTarget({ product, pres })}
+        onRestock={onRestock}
+        onNewProduct={onNewProduct}
+        cashOpen={cashOpen}
+        onOpenCash={onOpenCash}
         searchInputRef={searchInputRef}
-        onOpenCustomWeight={(product, pres) => setWeighTarget({ product, pres })}
       />
 
-      <div className="border-t border-line bg-surface px-3 py-2.5 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileCartOpen(true)}
-          className="flex w-full items-center justify-between rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white"
-        >
-          <span className="flex items-center gap-2">
-            <ShoppingBasket className="h-4 w-4" />
-            Cuenta de {activeCart.workerName} ({activeCart.items.length})
-          </span>
-          <span className="numerals text-2xl">{formatMxn(activeCart.totalCents)}</span>
-        </button>
-      </div>
+      <MobileCartBar cart={activeCart} onOpen={() => setMobileCartOpen(true)} />
 
       <WorkerCartPanel
         carts={carts}
         cart={activeCart}
         customers={customers}
+        products={products}
         flashToken={flashToken}
         mobileCartOpen={mobileCartOpen}
         onCloseMobileCart={() => setMobileCartOpen(false)}
         onSelectCart={onSelectCart}
         onCreateWorker={onCreateWorker}
-        onTogglePriceList={(list) => void run(() => posClient.setCartPriceList(activeCart.id, list))}
+        onTogglePriceList={togglePriceList}
         onSelectCustomer={(custId) =>
           void run(() => posClient.setCartCustomer(activeCart.id, custId === '' ? null : custId))
         }
@@ -238,7 +219,16 @@ export function SalesPage({
           const prod = products.find((p) => p.id === item.productId);
           if (!prod) return;
           const pres = prod.presentations.find((pr) => pr.id === item.presentationId) ?? null;
-          setWeighTarget({ product: prod, pres, mode: 'replace', initialQtyMilli: item.qtyMilli });
+          setWeighTarget({
+            product: prod,
+            pres,
+            mode: 'replace',
+            initialQtyMilli: item.qtyMilli,
+          });
+        }}
+        onSetLineQty={(item, qty) => {
+          const prod = products.find((p) => p.id === item.productId);
+          if (prod) void setLine(prod, qty, item.presentationId, 'replace');
         }}
         onEditLinePrice={setOverrideItem}
         onRemoveItem={(itemId) => void run(() => posClient.removeCartItem(itemId))}
@@ -247,7 +237,7 @@ export function SalesPage({
       />
 
       {weighTarget && (
-        <WeightQuantityModal
+        <WeighModal
           product={weighTarget.product}
           presentation={weighTarget.pres}
           priceList={activeCart.priceList}
@@ -256,7 +246,7 @@ export function SalesPage({
           onConfirm={(milli, presentationId) => {
             const { product, mode } = weighTarget;
             setWeighTarget(null);
-            void setCartLineQty(product, milli, presentationId, mode ?? 'add');
+            void setLine(product, milli, presentationId, mode ?? 'add');
           }}
           onClose={() => setWeighTarget(null)}
         />
@@ -268,10 +258,15 @@ export function SalesPage({
           onConfirm={(cents, pin) => {
             void (async () => {
               try {
-                await posClient.setCartItemPriceOverride(overrideItem.id, cents, activeCart.workerId, pin);
+                await posClient.setCartItemPriceOverride(
+                  overrideItem.id,
+                  cents,
+                  activeCart.workerId,
+                  pin,
+                );
                 setOverrideItem(null);
                 await onRefresh();
-                onNotify('Precio especial aplicado. Quedó en la bitácora.');
+                onNotify('Precio especial aplicado');
               } catch (err) {
                 onNotify(errorMessage(err), 'error');
               }
@@ -284,20 +279,21 @@ export function SalesPage({
       {checkoutOpen && (
         <CheckoutModal
           cart={activeCart}
+          customers={customers}
           printerStatus={printerStatus}
+          onSelectCustomer={(id) => void run(() => posClient.setCartCustomer(activeCart.id, id))}
           onConfirm={handleConfirmSale}
           onClose={() => setCheckoutOpen(false)}
         />
       )}
 
       {receipt && (
-        <SaleReceiptModal
-          sale={receipt.sale}
-          changeCents={receipt.changeCents}
-          printNote={receipt.printNote}
-          onCopyWhatsApp={() => {
+        <ReceiptModal
+          receipt={receipt}
+          ticketText={formatSaleTicketText(receipt.sale, business)}
+          onCopy={() => {
             void navigator.clipboard
-              .writeText(formatSaleTicketText(receipt.sale))
+              .writeText(formatSaleTicketText(receipt.sale, business))
               .then(() => onNotify('Ticket copiado. Pégalo en WhatsApp.'))
               .catch(() => onNotify('No se pudo copiar el ticket.', 'error'));
           }}

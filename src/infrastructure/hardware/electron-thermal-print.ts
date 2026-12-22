@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron';
 import type { PrinterConfigDto, SystemPrinterDto } from '../../application/hardware-types';
 import type { OsPrinterDelegate } from './printer';
+import { WindowsRawPrinter } from './windows-raw-print';
 
 function escapeHtml(text: string): string {
   return text
@@ -43,7 +44,15 @@ function buildThermalReceiptHtml(text: string, paperWidthMm: 58 | 80): string {
 export function createElectronPrinterDelegate(
   getMainWindow: () => BrowserWindow | null,
 ): OsPrinterDelegate {
+  const raw = process.platform === 'win32' ? new WindowsRawPrinter() : null;
   return {
+    ...(raw
+      ? {
+          sendRaw: (data: Uint8Array, deviceName: string, title: string) =>
+            raw.send(data, deviceName, title),
+        }
+      : {}),
+
     async listPrinters(): Promise<SystemPrinterDto[]> {
       const win = getMainWindow();
       if (!win || win.isDestroyed()) return [];

@@ -23,7 +23,10 @@ function formatTime(iso: string): string {
 }
 
 const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
-  { match: /Invalid manager PIN/i, message: () => 'PIN incorrecto. Pide al encargado que lo escriba.' },
+  {
+    match: /Invalid manager PIN/i,
+    message: () => 'PIN incorrecto. Pide al encargado que lo escriba.',
+  },
   {
     match: /Manager PIN is required/i,
     message: () => 'Esta acción necesita el PIN del encargado.',
@@ -58,10 +61,42 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
     match: /Fiado balance cannot become negative/i,
     message: () => 'El saldo de fiado no puede quedar en negativo.',
   },
-  { match: /already an open cash cut/i, message: () => 'Ya hay una caja abierta.' },
+  {
+    match: /already an open cash cut/i,
+    message: () => 'Ya hay una caja abierta.',
+  },
   {
     match: /Active cash cut not found/i,
-    message: () => 'No hay una caja abierta para cerrar.',
+    message: () => 'La caja está cerrada. Ábrela primero en Caja.',
+  },
+  {
+    match: /Cash movement exceeds drawer cash/i,
+    message: () => 'No hay tanto dinero en la caja.',
+  },
+  {
+    match: /Fridge name already exists/i,
+    message: () => 'Ya hay un refri con ese nombre.',
+  },
+  {
+    match: /At least one worker must remain/i,
+    message: () => 'Tiene que quedar al menos una persona para vender.',
+  },
+  {
+    match: /Worker still has products in the open account/i,
+    message: () => 'Esa persona tiene productos en su cuenta. Cóbrala o vacíala primero.',
+  },
+  {
+    match: /There is no sample data to clear/i,
+    message: () => 'Ya no hay datos de ejemplo que borrar.',
+  },
+  {
+    match: /Secret Supabase key is not allowed/i,
+    message: () =>
+      'Esa es la llave secreta y abre toda la base de datos. Usa la que dice publishable (o anon).',
+  },
+  {
+    match: /No printer configured|printer disconnected/i,
+    message: () => 'No hay impresora. Elígela en Ajustes, Equipo.',
   },
   {
     match: /Invalid money amount: "(.*)"/i,

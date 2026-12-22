@@ -7,6 +7,13 @@ import type {
   SystemPrinterDto,
 } from './hardware-types';
 import type {
+  BusinessProfileDto,
+  DateRangeInput,
+  DemoDataStatusDto,
+  FridgeDto,
+  StockMovementDto,
+} from './store-types';
+import type {
   AdjustInventoryInput,
   AuditLogDto,
   BatchDto,
@@ -47,6 +54,10 @@ export interface PosBootstrapData {
   cashCuts: CashCutDto[];
   health: HealthStatusDto;
   auditLogs: AuditLogDto[];
+  fridges: FridgeDto[];
+  stockMovements: StockMovementDto[];
+  business: BusinessProfileDto;
+  demoData: DemoDataStatusDto;
 }
 
 export interface PosApi {
@@ -54,6 +65,8 @@ export interface PosApi {
 
   // Workers & Carts (4+ Worker Tabs)
   createWorker(name: string): Promise<WorkerDto>;
+  renameWorker(workerId: string, name: string): Promise<void>;
+  archiveWorker(workerId: string): Promise<void>;
   setCartPriceList(cartId: string, priceList: PriceList): Promise<CartDto>;
   setCartCustomer(cartId: string, customerId: string | null): Promise<CartDto>;
   upsertCartItem(
@@ -79,11 +92,18 @@ export interface PosApi {
   voidAndReloadSaleToCart(
     input: VoidSaleInput & { targetCartId: string },
   ): Promise<{ voidedSale: SaleDto; cart: CartDto }>;
+  listSalesInRange(fromIso: string, toIso: string): Promise<SaleDto[]>;
 
   // Products, Categories & Daily Bulk Price Update
   createCategory(name: string): Promise<CategoryDto>;
   upsertProduct(input: UpsertProductInput): Promise<ProductDto>;
   bulkUpdatePrices(input: BulkPriceUpdateInput): Promise<ProductDto[]>;
+  archiveProduct(productId: string, workerId: string, pin: string): Promise<void>;
+
+  // Fridges
+  saveFridge(input: { id?: string | undefined; name: string }): Promise<FridgeDto>;
+  archiveFridge(fridgeId: string): Promise<void>;
+  setProductFridge(productId: string, fridgeId: string | null): Promise<void>;
 
   // Purchases, Batches & Inventory Adjustments
   createSupplier(name: string, phone: string | null): Promise<SupplierDto>;
@@ -127,7 +147,13 @@ export interface PosApi {
   // Cash Cuts & Reports
   openCashCut(workerId: string, openingCashCents: Cents): Promise<CashCutDto>;
   closeCashCut(cashCutId: string, countedCashCents: Cents): Promise<CashCutDto>;
-  getProfitReport(pin: string, workerId: string): Promise<ProfitReportDto>;
+  addCashMovement(input: {
+    direction: 'in' | 'out';
+    amountCents: Cents;
+    concept: string;
+    workerId: string;
+  }): Promise<CashCutDto>;
+  getProfitReport(pin: string, workerId: string, range: DateRangeInput): Promise<ProfitReportDto>;
 
   // Operations, Backup & Sync
   createBackup(): Promise<{ backupPath: string; createdAt: string }>;
@@ -135,6 +161,8 @@ export interface PosApi {
   configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto>;
   testCloudConnection(): Promise<CloudConnectionTestResultDto>;
   changeManagerPin(currentPin: string, newPin: string): Promise<boolean>;
+  saveBusinessProfile(profile: BusinessProfileDto): Promise<BusinessProfileDto>;
+  clearDemoData(workerId: string, pin: string): Promise<{ backupPath: string }>;
 
   // Hardware: Thermal Printer & Electron Serial Picker
   listPrinters(): Promise<SystemPrinterDto[]>;
@@ -143,6 +171,7 @@ export interface PosApi {
   printTestTicket(): Promise<PrintResultDto>;
   reprintSaleTicket(saleId: string): Promise<PrintResultDto>;
   printCashCutTicket(cashCutId: string): Promise<PrintResultDto>;
+  openCashDrawer(workerId: string): Promise<PrintResultDto>;
   chooseSerialPort?(portId: string): Promise<void>;
   onSerialPortPicker?(cb: (ports: SerialPortInfoDto[]) => void): () => void;
 }

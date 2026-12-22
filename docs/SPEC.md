@@ -5,10 +5,10 @@
 - Local DB: SQLite (`better-sqlite3`, WAL, `PRAGMA foreign_keys=ON` on every connection) — source of truth per terminal
 - Cloud: Supabase (Postgres) — backup, owner dashboard, future multi-business
 - Sync: outbox table + background worker (PowerSync if it gets complicated)
-- Hardware v1: barcode scanner (keyboard mode), ESC/POS ticket printer. Scale and card terminal later (keep a `hardware/` layer).
+- Hardware: barcode scanner (keyboard mode), ESC/POS ticket printer, cash drawer through the printer, serial scale. Each one is connected and tested in Ajustes, Equipo. Card terminal later.
 
 ## Out of scope (v1)
-Invoicing (CFDI), expenses, scale, card payments, multiple wholesale tiers.
+Invoicing (CFDI), card terminal integration, multiple wholesale tiers.
 
 ## Money & units rules
 - Money = **integer centavos**. Quantities = **integer milli-units** for everything (1 kg = 1000 milli-units = 1000 g; 1 piece = 1000 milli-units). One integer scale, no floats.
@@ -33,8 +33,8 @@ Invoicing (CFDI), expenses, scale, card payments, multiple wholesale tiers.
 - Purchases: by weight, box (fixed), box (variable real weight), piece. Each creates a batch; cost per unit is derived.
 - Retail and wholesale price per product.
 - Inventory adjustments anytime with a reason.
-- Aging warning per product (`max_days_in_stock`) from the oldest batch with remaining stock.
-- Optional expiry date on batches.
+- No expiry dates and no aging warnings. Every entry and exit is logged automatically with its date and time (Inventario, Entradas y salidas).
+- Fridge per product, optional. A product needs only a name, a unit and a price; everything else can stay empty.
 - Low-stock list, bulk daily price update.
 
 ### Management
@@ -55,11 +55,11 @@ No PIN: selling, quick "took for home" adjustments.
   - **Surfaces:** cool tile/ice white canvas `hielo #EEF2F5`, `surface #FFFFFF` panels, `sunk #E6ECF1` wells. Borders over shadows.
   - **Ink:** deep sea ink `#10243A` for text; `ink-muted #4D6175` for secondary text.
   - **Cobalt `#1D47A1` (Talavera blue):** the one primary action per screen, active navigation, prices.
-  - **Limón `#3A7317`:** money coming in (Cobrar, change, abonos). **Mango `#8F5300`:** warnings (fridge days, debt). **Chile `#B3261E`:** danger and errors.
+  - **Limón `#3A7317`:** money coming in (Cobrar, change, abonos). **Mango `#8F5300`:** debt and practice mode. **Chile `#B3261E`:** danger and errors.
   - **Type:** Atkinson Hyperlegible Next (UI) and Big Shoulders Display (prices, totals, weights), bundled locally via `@fontsource-variable` so they work offline and under the CSP.
   - No dark or neon surfaces; no all-caps labels.
 - Layers (enforced by ESLint `no-restricted-imports`):
-  - `domain/` pure: pricing, FIFO, fiado, aging. No IO, no Electron, no SQLite, no `Date.now()`.
+  - `domain/` pure: pricing, FIFO, fiado. No IO, no Electron, no SQLite, no `Date.now()`.
   - `application/` use cases, talk to ports only.
   - `infrastructure/` SQLite repos, Supabase sync, hardware.
   - `renderer/` React; never imports `infrastructure/`, only the typed preload API.
@@ -92,6 +92,8 @@ No PIN: selling, quick "took for home" adjustments.
 Formal CI gates/coverage ratchet, Stryker, Sentry, signed installers, full docs set. Add when there is a real deployment.
 
 ## SQLite schema (draft v2)
+This is the first draft. The schema in force is `src/infrastructure/db/migrations.ts` and `migration-002.ts` (fridges, stock log, cash movements); `max_days_in_stock` and expiry dates are no longer used.
+
 All money columns `*_cents INTEGER`, quantities `*_milli INTEGER`.
 
 ```sql

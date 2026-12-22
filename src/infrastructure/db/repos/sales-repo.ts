@@ -4,15 +4,16 @@ import { allocateFifo, type Batch } from '../../../domain/fifo';
 import { divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
 import { paymentsCoverTotal } from '../../../domain/pricing';
 import { getCartDto } from './cart-repo';
-import { type DbContext, enqueueOutbox } from './outbox-audit-helper';
+import type { DbContext } from './outbox-audit-helper';
 import {
   getSaleById,
   listSales,
+  listSalesInRange,
   recomputeCustomerFiadoBalance,
   voidSaleTransaction,
 } from './sales-query-void-repo';
 
-export { getSaleById, listSales, recomputeCustomerFiadoBalance, voidSaleTransaction };
+export { getSaleById, listSales, listSalesInRange, recomputeCustomerFiadoBalance, voidSaleTransaction };
 
 export function completeSaleTransaction(
   ctx: DbContext,
@@ -161,7 +162,6 @@ export function completeSaleTransaction(
       .prepare('UPDATE carts SET customer_id = NULL, price_list = ?, updated_at = ? WHERE id = ?')
       .run('retail', nowIso, cart.id);
 
-    enqueueOutbox(ctx, 'sales', saleId, 'UPSERT', { saleId, totalCents, folio: nextFolio }, nowIso);
     return saleId;
   });
 

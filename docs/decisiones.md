@@ -56,3 +56,14 @@
   4. **La pestaña del trabajador vive sobre su ticket:** las cuentas (Mari, Don Pepe, Juan…) se movieron del encabezado al panel de la cuenta.
   5. **Hardware honesto:** si la báscula o la impresora están simuladas la interfaz lo dice; la báscula arranca en 0.000 kg y "Usar este peso" solo se activa con peso estable mayor a cero.
 
+## 2026-12-22 — ADR-11: Refris opcionales y registro de entradas en vez de avisos de caducidad
+- **Contexto:** Los avisos de días en refri estorbaban y nadie los usaba. Sí hace falta saber en qué refri está cada cosa y cuándo entró.
+- **Decisión:** Se quitan caducidades y avisos. Cada entrada y salida queda anotada sola, con fecha y hora. El refri es un dato opcional del producto y se cambia arrastrándolo. Un producto nuevo solo pide nombre, unidad y precio.
+
+## 2026-12-22 — ADR-12: Cada aparato se conecta y se prueba en Ajustes, Equipo
+- **Contexto:** El equipo se comprará después y se probará primero en una laptop.
+- **Decisión:** La báscula prueba sola las velocidades y formatos comunes, y hay báscula de práctica y lecturas simuladas que siguen el mismo camino que las de verdad. El protocolo Torrey de ADR-10 (comando `P`, 9600) no se ha podido confirmar con un manual ni con un aparato: por eso la detección es automática y se muestra lo que manda la báscula.
+
+## 2026-12-22 — ADR-13: Migraciones SQL con la herramienta de Supabase, sin Prisma
+- **Contexto:** Hay que crear y cambiar tablas en la nube sin copiar SQL a mano.
+- **Decisión:** Los cambios viven en `supabase/migrations/` y se aplican con `npm run cloud:push`. No se usa Prisma porque los permisos por fila y las vistas se escriben en SQL. La app entra con la llave pública y la cuenta de la tienda; sin cuenta no se lee nada. Reemplaza el cliente de ADR-08 y `SUPABASE-SCHEMA.sql`, cuya regla de acceso dejaba la tabla abierta a cualquiera.

@@ -6,10 +6,10 @@ import type {
   UpsertProductInput,
   WorkerDto,
 } from '../../../application/types';
-import { daysInStock, isAging } from '../../../domain/aging';
 import type { BaseUnit } from '../../../domain/format';
 import { assertInt, divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
-import { type DbContext, enqueueOutbox, recordAudit } from './outbox-audit-helper';
+import { type DbContext, recordAudit } from './outbox-audit-helper';
+import { savePresentations } from './presentations-repo';
 
 interface RawProductRow {
   id: string;
@@ -21,7 +21,9 @@ interface RawProductRow {
   retail_price_cents: number;
   wholesale_price_cents: number;
   min_stock_milli: number;
-  max_days_in_stock: number | null;
+  fridge_id: string | null;
+  fridge_name: string | null;
+  icon: string | null;
   fast_key: number;
   active: number;
 }
@@ -67,21 +69,23 @@ export function createCategory(ctx: DbContext, name: string): CategoryDto {
   return { id, name: name.trim() };
 }
 
-export function listProducts(ctx: DbContext, nowMs: number): ProductDto[] {
+export function listProducts(ctx: DbContext): ProductDto[] {
   const rows = ctx.db
     .prepare(
       `SELECT p.id, p.name, p.barcode, p.category_id, c.name AS category_name,
               p.base_unit, p.retail_price_cents, p.wholesale_price_cents,
-              p.min_stock_milli, p.max_days_in_stock, p.fast_key, p.active
+              p.min_stock_milli, p.fast_key, p.active,
+              p.fridge_id, f.name AS fridge_name, p.icon
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN fridges f ON f.id = p.fridge_id
        WHERE p.active = 1
        ORDER BY p.fast_key DESC, p.name ASC`,
     )
     .all() as RawProductRow[];
 
   const presentations = ctx.db
-    .prepare('SELECT id, product_id, name, qty_milli, barcode FROM presentations ORDER BY name ASC')
+    .prepare('SELECT id, product_id, name, qty_milli, barcode FROM presentations WHERE active = 1 ORDER BY name ASC')
     .all() as {
     id: string;
     product_id: string;
@@ -92,7 +96,7 @@ export function listProducts(ctx: DbContext, nowMs: number): ProductDto[] {
 
   const batches = ctx.db
     .prepare(
-      `SELECT id, product_id, received_at, expires_at, initial_qty_milli, remaining_qty_milli, cost_total_cents
+      `SELECT id, product_id, received_at, initial_qty_milli, remaining_qty_milli, cost_total_cents
        FROM batches
        ORDER BY received_at ASC`,
     )
@@ -100,7 +104,6 @@ export function listProducts(ctx: DbContext, nowMs: number): ProductDto[] {
     id: string;
     product_id: string;
     received_at: string;
-    expires_at: string | null;
     initial_qty_milli: number;
     remaining_qty_milli: number;
     cost_total_cents: number;
@@ -120,20 +123,6 @@ export function listProducts(ctx: DbContext, nowMs: number): ProductDto[] {
     const allProdBatches = batches.filter((b) => b.product_id === p.id);
     const activeBatches = allProdBatches.filter((b) => b.remaining_qty_milli > 0);
     const stockMilli = activeBatches.reduce((sum, b) => sum + b.remaining_qty_milli, 0);
-    const oldest = activeBatches[0];
-    const oldestBatchReceivedAt = oldest ? oldest.received_at : null;
-    const days = oldestBatchReceivedAt !== null ? daysInStock(oldestBatchReceivedAt, nowMs) : null;
-    const agingAlert =
-      oldestBatchReceivedAt !== null
-        ? isAging(oldestBatchReceivedAt, p.max_days_in_stock, nowMs)
-        : false;
-
-    const expiries = activeBatches
-      .map((b) => b.expires_at)
-      .filter((e): e is string => e !== null)
-      .sort();
-    const nearestExpiryAt = expiries[0] ?? null;
-
     const latestBatch = allProdBatches[allProdBatches.length - 1];
     const latestCostPerUnitCents = latestBatch
       ? divRoundHalfUp(latestBatch.cost_total_cents * MILLI_PER_UNIT, latestBatch.initial_qty_milli)
@@ -149,15 +138,14 @@ export function listProducts(ctx: DbContext, nowMs: number): ProductDto[] {
       retailPriceCents: p.retail_price_cents,
       wholesalePriceCents: p.wholesale_price_cents,
       minStockMilli: p.min_stock_milli,
-      maxDaysInStock: p.max_days_in_stock,
       fastKey: p.fast_key === 1,
       active: p.active === 1,
+      fridgeId: p.fridge_id,
+      fridgeName: p.fridge_name,
+      icon: p.icon,
       stockMilli,
-      oldestBatchReceivedAt,
-      daysInFridge: days,
-      isAgingAlert: agingAlert,
       isLowStockAlert: stockMilli <= p.min_stock_milli,
-      nearestExpiryAt,
+      lastEntryAt: latestBatch ? latestBatch.received_at : null,
       latestCostPerUnitCents,
       presentations: prodPres,
     };
@@ -168,7 +156,6 @@ export function upsertProduct(
   ctx: DbContext,
   input: UpsertProductInput,
   nowIso: string,
-  nowMs: number,
 ): ProductDto {
   assertInt(input.retailPriceCents, 'retailPriceCents');
   assertInt(input.wholesalePriceCents, 'wholesalePriceCents');
@@ -181,8 +168,8 @@ export function upsertProduct(
         `INSERT INTO products (
            id, name, barcode, category_id, base_unit,
            retail_price_cents, wholesale_price_cents, min_stock_milli,
-           max_days_in_stock, fast_key, active, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+           fast_key, active, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            barcode = excluded.barcode,
@@ -191,7 +178,6 @@ export function upsertProduct(
            retail_price_cents = excluded.retail_price_cents,
            wholesale_price_cents = excluded.wholesale_price_cents,
            min_stock_milli = excluded.min_stock_milli,
-           max_days_in_stock = excluded.max_days_in_stock,
            fast_key = excluded.fast_key,
            updated_at = excluded.updated_at`,
       )
@@ -204,35 +190,22 @@ export function upsertProduct(
         input.retailPriceCents,
         input.wholesalePriceCents,
         input.minStockMilli,
-        input.maxDaysInStock ?? null,
         input.fastKey ? 1 : 0,
         nowIso,
       );
 
-    if (input.presentations) {
-      ctx.db.prepare('DELETE FROM presentations WHERE product_id = ?').run(productId);
-      for (const pr of input.presentations) {
-        ctx.db
-          .prepare(
-            `INSERT INTO presentations (id, product_id, name, qty_milli, barcode, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            pr.id ?? ctx.idGen.nextId(),
-            productId,
-            pr.name.trim(),
-            pr.qtyMilli,
-            pr.barcode ?? null,
-            nowIso,
-          );
-      }
+    // Older callers do not know about fridges or pictures; leaving them out must not erase them.
+    if (input.fridgeId !== undefined) {
+      ctx.db.prepare('UPDATE products SET fridge_id = ? WHERE id = ?').run(input.fridgeId, productId);
     }
-
-    enqueueOutbox(ctx, 'products', productId, 'UPSERT', { id: productId, ...input }, nowIso);
+    if (input.icon !== undefined) {
+      ctx.db.prepare('UPDATE products SET icon = ? WHERE id = ?').run(input.icon, productId);
+    }
+    if (input.presentations) savePresentations(ctx, productId, input.presentations, nowIso);
   });
   run();
 
-  const found = listProducts(ctx, nowMs).find((p) => p.id === productId);
+  const found = listProducts(ctx).find((p) => p.id === productId);
   if (!found) throw new Error('Failed to load upserted product');
   return found;
 }

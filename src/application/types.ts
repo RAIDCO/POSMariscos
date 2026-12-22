@@ -1,6 +1,9 @@
 import type { BaseUnit } from '../domain/format';
 import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
+import type { CloudSyncStatusDto } from './cloud-types';
+
+export * from './cloud-types';
 
 export type AdjustmentReason = 'home_use' | 'shrinkage' | 'count_fix' | 'other';
 
@@ -33,15 +36,17 @@ export interface ProductDto {
   retailPriceCents: Cents;
   wholesalePriceCents: Cents;
   minStockMilli: Milli;
-  maxDaysInStock: number | null;
   fastKey: boolean;
   active: boolean;
+  /** Which fridge it lives in; null when nobody said. */
+  fridgeId: string | null;
+  fridgeName: string | null;
+  /** Chosen picture; null means "guess it from the name". */
+  icon: string | null;
   stockMilli: Milli;
-  oldestBatchReceivedAt: string | null;
-  daysInFridge: number | null;
-  isAgingAlert: boolean;
   isLowStockAlert: boolean;
-  nearestExpiryAt: string | null;
+  /** When stock last came in. Purely informative. */
+  lastEntryAt: string | null;
   latestCostPerUnitCents: Cents | null;
   presentations: PresentationDto[];
 }
@@ -55,13 +60,10 @@ export interface BatchDto {
   presentationId: string | null;
   presentationName: string | null;
   receivedAt: string;
-  expiresAt: string | null;
   initialQtyMilli: Milli;
   remainingQtyMilli: Milli;
   costTotalCents: Cents;
   costPerUnitCents: Cents;
-  daysInStock: number;
-  isAging: boolean;
 }
 
 export interface SupplierDto {
@@ -179,6 +181,15 @@ export interface OrderDto {
   items: OrderItemDto[];
 }
 
+export interface CashMovementDto {
+  id: string;
+  direction: 'in' | 'out';
+  amountCents: Cents;
+  concept: string;
+  workerName: string | null;
+  createdAt: string;
+}
+
 export interface CashCutDto {
   id: string;
   terminalId: string;
@@ -192,6 +203,10 @@ export interface CashCutDto {
   expectedCashCents: Cents;
   expectedTransferCents: Cents;
   expectedCardCents: Cents;
+  /** Money put into / taken out of the drawer by hand (ice, a supplier, change). */
+  cashInCents: Cents;
+  cashOutCents: Cents;
+  movements: CashMovementDto[];
   differenceCents: Cents | null;
 }
 
@@ -208,43 +223,11 @@ export interface ProfitReportDto {
   salesByWorker: { workerId: string; workerName: string; salesCount: number; totalCents: Cents }[];
 }
 
-export interface CloudSyncStatusDto {
-  configured: boolean;
-  mode: 'supabase_live' | 'local_replica';
-  supabaseUrl: string | null;
-  maskedApiKey: string | null;
-  lastSyncAt: string | null;
-  lastSyncError: string | null;
-}
-
-export interface SyncResultDto {
-  syncedCount: number;
-  mode: 'supabase_live' | 'local_replica';
-  /** Present when the cloud push failed; rows stay pending and are retried next time. */
-  error?: string | undefined;
-}
-
-export interface CloudConnectionTestResultDto {
-  ok: boolean;
-  mode: 'supabase_live' | 'local_replica';
-  latencyMs: number;
-  message: string;
-}
-
-export interface ConfigureCloudSyncInput {
-  supabaseUrl: string | null;
-  supabaseAnonKey: string | null;
-  workerId: string;
-  pin: string;
-}
-
 export interface HealthStatusDto {
   dbOk: boolean;
   terminalId: string;
   terminalName: string;
   pendingOutboxCount: number;
-  syncedOutboxCount: number;
-  deadOutboxCount: number;
   oldestPendingAt: string | null;
   lastBackupAt: string | null;
   printerStatus: 'ready' | 'simulated' | 'error';
@@ -282,7 +265,6 @@ export interface ReceivePurchaseLineInput {
   presentationId?: string | null | undefined;
   qtyMilli: Milli;
   costTotalCents: Cents;
-  expiresAt?: string | null | undefined;
 }
 
 export interface ReceivePurchaseInput {
@@ -308,9 +290,21 @@ export interface UpsertProductInput {
   retailPriceCents: Cents;
   wholesalePriceCents: Cents;
   minStockMilli: Milli;
-  maxDaysInStock?: number | null | undefined;
   fastKey: boolean;
-  presentations?: { id?: string | undefined; name: string; qtyMilli: Milli | null; barcode?: string | null | undefined }[] | undefined;
+  /** Omitted keeps the current fridge / picture; null clears it. */
+  fridgeId?: string | null | undefined;
+  icon?: string | null | undefined;
+  /** Only needed when the price of an existing product changes. */
+  workerId?: string | undefined;
+  pin?: string | undefined;
+  presentations?:
+    | {
+        id?: string | undefined;
+        name: string;
+        qtyMilli: Milli | null;
+        barcode?: string | null | undefined;
+      }[]
+    | undefined;
 }
 
 export interface BulkPriceUpdateInput {

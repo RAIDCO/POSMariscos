@@ -37,7 +37,6 @@ function createUpgradeTestContext() {
     retailPriceCents: 24000,
     wholesalePriceCents: 21000,
     minStockMilli: 5000,
-    maxDaysInStock: 4,
     fastKey: true,
   });
   service.receivePurchase({

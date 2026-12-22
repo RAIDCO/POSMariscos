@@ -40,8 +40,11 @@ export const upsertProductSchema = z.object({
   retailPriceCents: z.number().int().nonnegative(),
   wholesalePriceCents: z.number().int().nonnegative(),
   minStockMilli: z.number().int().nonnegative(),
-  maxDaysInStock: z.number().int().positive().nullable().optional(),
   fastKey: z.boolean(),
+  fridgeId: z.string().min(1).nullable().optional(),
+  icon: z.string().min(1).max(40).nullable().optional(),
+  workerId: z.string().min(1).optional(),
+  pin: z.string().optional(),
   presentations: z
     .array(
       z.object({
@@ -77,7 +80,6 @@ export const receivePurchaseSchema = z.object({
         presentationId: z.string().nullable().optional(),
         qtyMilli: z.number().int().positive(),
         costTotalCents: z.number().int().nonnegative(),
-        expiresAt: z.string().nullable().optional(),
       }),
     )
     .min(1),
@@ -116,6 +118,8 @@ export const createOrderSchema = z.object({
 export const configureCloudSyncSchema = z.object({
   supabaseUrl: z.string().nullable(),
   supabaseAnonKey: z.string().nullable(),
+  email: z.string().nullable().optional(),
+  password: z.string().nullable().optional(),
   workerId: z.string().min(1),
   pin: z.string().min(1),
 });
@@ -124,5 +128,30 @@ export const configurePrinterSchema = z.object({
   deviceName: z.string().nullable(),
   paperWidthMm: z.union([z.literal(58), z.literal(80)]),
   openCashDrawer: z.boolean(),
+  method: z.enum(['direct', 'driver']).optional(),
+});
+
+export const cashMovementSchema = z.object({
+  direction: z.enum(['in', 'out']),
+  amountCents: z.number().int().positive(),
+  concept: z.string().trim().min(1).max(80),
+  workerId: z.string().min(1),
+});
+
+export const dateRangeSchema = z.object({
+  fromIso: z.string().datetime().nullable(),
+  toIso: z.string().datetime().nullable(),
+});
+
+export const fridgeSchema = z.object({
+  id: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(40),
+});
+
+export const businessProfileSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  phone: z.string().trim().max(40),
+  address: z.string().trim().max(120),
+  footer: z.string().trim().max(160),
 });
 

@@ -7,7 +7,10 @@ export interface BarcodeMatch {
 }
 
 /** Finds a product by its own barcode or by the barcode of one of its presentations (box, bag). */
-export function findByBarcode(products: readonly ProductDto[], rawCode: string): BarcodeMatch | null {
+export function findByBarcode(
+  products: readonly ProductDto[],
+  rawCode: string,
+): BarcodeMatch | null {
   const code = rawCode.trim();
   if (!code) return null;
   for (const product of products) {

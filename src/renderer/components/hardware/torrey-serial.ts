@@ -1,6 +1,7 @@
 import {
   extractSerialFrames,
   getScalePollCommand,
+  looksLikeWeightFrame,
   type ScaleProtocol,
 } from '../../../domain/hardware';
 
@@ -12,17 +13,24 @@ export interface SerialOpenOptions {
   flowControl?: 'none' | 'hardware';
 }
 
+export interface SerialPortIds {
+  usbVendorId?: number;
+  usbProductId?: number;
+}
+
 export interface SerialPortLike {
   open(options: SerialOpenOptions): Promise<void>;
   close(): Promise<void>;
   readonly readable: ReadableStream<Uint8Array> | null;
   readonly writable: WritableStream<Uint8Array> | null;
-  getInfo?(): { usbVendorId?: number; usbProductId?: number };
+  getInfo?(): SerialPortIds;
 }
 
 interface NavigatorSerialLike {
   getPorts(): Promise<SerialPortLike[]>;
-  requestPort(options?: { filters?: { usbVendorId?: number; usbProductId?: number }[] }): Promise<SerialPortLike>;
+  requestPort(options?: { filters?: SerialPortIds[] }): Promise<SerialPortLike>;
+  addEventListener?(type: 'connect', listener: () => void): void;
+  removeEventListener?(type: 'connect', listener: () => void): void;
 }
 
 export function getWebSerial(): NavigatorSerialLike | null {
@@ -31,34 +39,34 @@ export function getWebSerial(): NavigatorSerialLike | null {
   return nav.serial ?? null;
 }
 
-export function isWebSerialSupported(): boolean {
-  return getWebSerial() !== null;
-}
-
 export interface SerialCallbacks {
   onFrame: (rawFrame: string) => void;
   onDisconnect: (reason?: string) => void;
   onError: (message: string) => void;
 }
 
+const POLL_EVERY_MS = 250;
+/** Some scales send the weight without a line ending; after this pause the text is complete. */
+const UNTERMINATED_FRAME_MS = 120;
+
 /**
- * Manages a live RS-232 / USB-Serial connection to a Torrey PCR (or Rhino / CAS) scale.
- * - Uses 9600 8N1 by default (standard for Torrey PCR-20 / PCR-40 / L-PCR / L-EQ).
- * - Polls with ASCII 'P' (0x50) only when `pollingEnabled` is true (Vender, Compras, Merma).
- * - Reassembles fragmented USB-serial chunks safely before emitting complete lines.
+ * Live RS-232 / USB-serial connection to a scale.
+ * - Asks for the weight only while polling is on (screens where something is weighed).
+ * - Puts split chunks back together before handing over a complete reading.
+ * - Every connection has its own number, so a late event of a closed one cannot touch the next.
  */
 export class TorreySerialController {
   private port: SerialPortLike | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-  private closing = false;
+  private session = 0;
   private protocol: ScaleProtocol = 'TORREY_PCR';
   private pollingEnabled = false;
   private writing = false;
 
   get isConnected(): boolean {
-    return this.port !== null && !this.closing;
+    return this.port !== null;
   }
 
   async connect(
@@ -68,8 +76,7 @@ export class TorreySerialController {
     callbacks: SerialCallbacks,
   ): Promise<void> {
     await this.disconnect();
-    this.closing = false;
-    this.protocol = protocol;
+    const session = this.session;
     await port.open({
       baudRate,
       dataBits: 8,
@@ -77,10 +84,15 @@ export class TorreySerialController {
       parity: 'none',
       flowControl: 'none',
     });
+    if (session !== this.session) {
+      await port.close().catch(() => undefined);
+      return;
+    }
     this.port = port;
+    this.protocol = protocol;
     this.writer = port.writable ? port.writable.getWriter() : null;
     this.syncPollingTimer();
-    void this.readLoop(port, callbacks);
+    void this.readLoop(port, callbacks, session);
   }
 
   setPolling(enabled: boolean, protocol: ScaleProtocol): void {
@@ -90,109 +102,103 @@ export class TorreySerialController {
   }
 
   async pollOnce(): Promise<void> {
-    if (!this.writer || this.closing || this.writing) return;
-    const cmd = getScalePollCommand(this.protocol);
-    if (!cmd) return;
+    const writer = this.writer;
+    const command = getScalePollCommand(this.protocol);
+    if (!writer || !command || this.writing) return;
     this.writing = true;
     try {
-      await this.writer.write(cmd);
+      await writer.write(command);
     } catch {
-      // Read loop handles port disconnection cleanly
+      // The read loop notices an unplugged cable and reports it.
     } finally {
-      this.writing = false;
+      this.stopWriting();
     }
   }
 
   async disconnect(): Promise<void> {
-    this.closing = true;
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
-    try {
-      await this.reader?.cancel();
-    } catch {
-      // Ignore cancel errors during teardown
-    }
-    try {
-      this.reader?.releaseLock();
-    } catch {
-      // Ignore lock release errors
-    }
+    this.session += 1;
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    const { port, reader, writer } = this;
+    this.pollTimer = null;
+    this.port = null;
     this.reader = null;
-
-    try {
-      this.writer?.releaseLock();
-    } catch {
-      // Ignore writer release errors
-    }
     this.writer = null;
 
-    const currentPort = this.port;
-    this.port = null;
-    if (currentPort) {
-      try {
-        await currentPort.close();
-      } catch {
-        // Port may already be closed physically
-      }
-    }
+    await reader?.cancel().catch(() => undefined);
+    release(reader);
+    release(writer);
+    // Fails when the cable is already out, which leaves nothing to close.
+    await port?.close().catch(() => undefined);
+  }
+
+  private stopWriting(): void {
+    this.writing = false;
   }
 
   private syncPollingTimer(): void {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
-    }
-    if (!this.port || this.closing || !this.pollingEnabled) return;
-    if (!getScalePollCommand(this.protocol)) return;
-
-    // Immediate initial read + 250ms cadence (4 readings/sec: responsive without flooding Torrey PCR)
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    if (!this.port || !this.pollingEnabled || !getScalePollCommand(this.protocol)) return;
     void this.pollOnce();
-    this.pollTimer = setInterval(() => {
-      void this.pollOnce();
-    }, 250);
+    this.pollTimer = setInterval(() => void this.pollOnce(), POLL_EVERY_MS);
   }
 
-  private async readLoop(port: SerialPortLike, callbacks: SerialCallbacks): Promise<void> {
+  private async readLoop(
+    port: SerialPortLike,
+    callbacks: SerialCallbacks,
+    session: number,
+  ): Promise<void> {
+    const isCurrent = () => session === this.session;
     if (!port.readable) {
-      callbacks.onError('El puerto serie no tiene canal de lectura.');
+      callbacks.onError('El puerto de la báscula no se puede leer.');
       await this.disconnect();
       callbacks.onDisconnect();
       return;
     }
     const decoder = new TextDecoder('ascii');
-    let carry = '';
     const reader = port.readable.getReader();
     this.reader = reader;
+    let carry = '';
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
     try {
-      while (!this.closing) {
+      while (isCurrent()) {
         const { value, done } = await reader.read();
         if (done) break;
-        if (!value || value.byteLength === 0) continue;
-        const text = decoder.decode(value, { stream: true });
-        const { frames, remainder } = extractSerialFrames(carry, text);
+        clearTimeout(idleTimer);
+        const { frames, remainder } = extractSerialFrames(
+          carry,
+          decoder.decode(value, { stream: true }),
+        );
         carry = remainder;
-        for (const frame of frames) {
+        for (const frame of frames) if (isCurrent()) callbacks.onFrame(frame);
+        idleTimer = setTimeout(() => {
+          if (!isCurrent() || !looksLikeWeightFrame(carry)) return;
+          const frame = carry.trim();
+          carry = '';
           callbacks.onFrame(frame);
-        }
+        }, UNTERMINATED_FRAME_MS);
       }
     } catch (err) {
-      if (!this.closing) {
+      if (isCurrent()) {
         const msg = err instanceof Error ? err.message : String(err);
         callbacks.onError(`Se perdió la conexión con la báscula (${msg}).`);
       }
     } finally {
-      try {
-        reader.releaseLock();
-      } catch {
-        // Already released
-      }
-      if (!this.closing) {
+      clearTimeout(idleTimer);
+      release(reader);
+      if (isCurrent()) {
         await this.disconnect();
         callbacks.onDisconnect('Báscula desconectada');
       }
     }
+  }
+}
+
+function release(lock: { releaseLock(): void } | null): void {
+  try {
+    lock?.releaseLock();
+  } catch {
+    // Already released.
   }
 }

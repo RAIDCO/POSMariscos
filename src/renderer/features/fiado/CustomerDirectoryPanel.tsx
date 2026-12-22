@@ -46,9 +46,13 @@ export function CustomerDirectoryPanel({
                   selected ? 'bg-cobalt-wash' : 'hover:bg-hielo'
                 }`}
               >
-                {selected && <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-cobalt" />}
+                {selected && (
+                  <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-cobalt" />
+                )}
                 <span className="min-w-0">
-                  <span className={`block truncate font-bold ${selected ? 'text-cobalt' : 'text-ink'}`}>
+                  <span
+                    className={`block truncate font-bold ${selected ? 'text-cobalt' : 'text-ink'}`}
+                  >
                     {c.name}
                   </span>
                   <span className="block text-[13px] text-ink-muted">
@@ -61,7 +65,9 @@ export function CustomerDirectoryPanel({
                     {formatMxn(c.fiadoBalanceCents)}
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[13px] font-bold text-ink-faint">Al corriente</span>
+                  <span className="shrink-0 text-[13px] font-bold text-ink-faint">
+                    Al corriente
+                  </span>
                 )}
               </button>
             </li>
@@ -70,7 +76,11 @@ export function CustomerDirectoryPanel({
         {shown.length === 0 && (
           <li className="px-4 py-8 text-center text-sm text-ink-muted">
             Nadie coincide con "{query}".{' '}
-            <button type="button" onClick={onOpenNewCustomer} className="font-bold text-cobalt underline">
+            <button
+              type="button"
+              onClick={onOpenNewCustomer}
+              className="font-bold text-cobalt underline"
+            >
               Registrar cliente nuevo
             </button>
           </li>

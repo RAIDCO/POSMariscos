@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SaleDto } from '../src/application/types';
 import {
+  type ActivePosScreenContext,
   applyContainerTare,
   createScaleStabilityTracker,
   extractSerialFrames,
@@ -11,10 +12,9 @@ import {
   parseScaleFrameDetailed,
   resolveBarcodeScanRouting,
 } from '../src/domain/hardware';
-import {
-  buildEscPosBuffer,
-  buildTestEscPosBuffer,
-} from '../src/infrastructure/hardware/printer';
+import { buildSaleTicket, renderTicketText } from '../src/application/ticket-format';
+import { buildEscPosTicket, encodeCp850 } from '../src/infrastructure/hardware/escpos';
+import { EscPosReceiptPrinter } from '../src/infrastructure/hardware/printer';
 
 describe('Torrey PCR Series & Hardware Peripherals', () => {
   it('emits ASCII P (0x50) poll command for TORREY_PCR and normalizes legacy protocol names', () => {
@@ -81,71 +81,120 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     expect(applyContainerTare(30, 45)).toBe(0);
   });
 
-  it('dynamically activates the Torrey PCR only on weighing screens (Vender, Compras, Merma)', () => {
-    expect(isScaleActiveInScreen({ tab: 'sales' }).active).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'purchase' }).active).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'adjust' }).active).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'orders', subTab: 'new_order' }).active).toBe(true);
+  it('asks the scale for its weight only on screens where something is weighed', () => {
+    expect(isScaleActiveInScreen({ tab: 'sales' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'purchase' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'adjust' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'orders', subTab: 'new_order' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'settings', subTab: 'hardware' })).toBe(true);
 
-    expect(isScaleActiveInScreen({ tab: 'fiado', subTab: 'accounts' }).active).toBe(false);
-    expect(isScaleActiveInScreen({ tab: 'management', subTab: 'cash_cut' }).active).toBe(false);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' }).active).toBe(false);
+    expect(isScaleActiveInScreen({ tab: 'fiado', subTab: 'accounts' })).toBe(false);
+    expect(isScaleActiveInScreen({ tab: 'cash', subTab: 'cut' })).toBe(false);
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' })).toBe(false);
   });
 
-  it('routes barcode scanner reads dynamically according to the active screen', () => {
-    expect(resolveBarcodeScanRouting('7501055300018', { tab: 'sales' })).toEqual({
+  it('routes each scan according to the open screen', () => {
+    const code = '7501055300018';
+    const action = (ctx: ActivePosScreenContext) => resolveBarcodeScanRouting(code, ctx).action;
+    expect(resolveBarcodeScanRouting(` ${code} `, { tab: 'sales' })).toEqual({
       action: 'ADD_TO_ACTIVE_CART',
-      barcode: '7501055300018',
+      barcode: code,
     });
-    expect(
-      resolveBarcodeScanRouting('7501055300018', { tab: 'inventory', subTab: 'purchase' }),
-    ).toEqual({ action: 'SELECT_PURCHASE_PRODUCT', barcode: '7501055300018' });
-    expect(
-      resolveBarcodeScanRouting('7501055300018', { tab: 'inventory', subTab: 'adjust' }),
-    ).toEqual({ action: 'SELECT_ADJUST_PRODUCT', barcode: '7501055300018' });
-    expect(
-      resolveBarcodeScanRouting('7509998887776', { tab: 'inventory', subTab: 'new_product' }),
-    ).toEqual({ action: 'FILL_NEW_PRODUCT_BARCODE', barcode: '7509998887776' });
-    expect(
-      resolveBarcodeScanRouting('7501055300018', { tab: 'management', subTab: 'cash_cut' }).action,
-    ).toBe('IGNORE');
+    expect(action({ tab: 'inventory', subTab: 'purchase' })).toBe('SELECT_PURCHASE_PRODUCT');
+    expect(action({ tab: 'inventory', subTab: 'adjust' })).toBe('SELECT_ADJUST_PRODUCT');
+    expect(action({ tab: 'inventory', subTab: 'product' })).toBe('FILL_NEW_PRODUCT_BARCODE');
+    expect(action({ tab: 'inventory', subTab: 'fridges' })).toBe('OPEN_PRODUCT');
+    expect(action({ tab: 'orders', subTab: 'new_order' })).toBe('ADD_TO_NEW_ORDER');
+    expect(action({ tab: 'settings', subTab: 'hardware' })).toBe('TEST_SCANNER');
+    expect(action({ tab: 'cash', subTab: 'cut' })).toBe('IGNORE');
+  });
+});
+
+const sampleSale: SaleDto = {
+  id: 'sale-1',
+  folio: 42,
+  terminalId: 'CAJA-1',
+  workerId: 'w-1',
+  workerName: 'Caja 1',
+  customerId: null,
+  customerName: null,
+  priceList: 'retail',
+  status: 'completed',
+  totalCents: 18500,
+  createdAt: '2026-10-25T12:00:00.000Z',
+  voidedReason: null,
+  voidedAt: null,
+  replacesSaleId: null,
+  items: [
+    {
+      id: 'item-1',
+      productId: 'p-1',
+      productName: 'Camarón Cristal',
+      baseUnit: 'kg',
+      presentationId: null,
+      presentationName: null,
+      qtyMilli: 1000,
+      unitPriceCents: 18500,
+      lineTotalCents: 18500,
+      batchesConsumed: [],
+    },
+  ],
+  payments: [{ id: 'pay-1', method: 'cash', amountCents: 18500 }],
+};
+
+const indexOfBytes = (haystack: Uint8Array, needle: number[]) =>
+  Buffer.from(haystack).indexOf(Buffer.from(needle));
+
+describe('Ticket printer', () => {
+  it('opens the drawer first, leaves Chinese mode, and cuts the paper at the end', () => {
+    const lines = buildSaleTicket(sampleSale);
+    const bytes = buildEscPosTicket(lines, { openCashDrawer: true, paperWidthMm: 80 });
+    expect(Array.from(bytes.slice(0, 7))).toEqual([0x1b, 0x40, 0x1b, 0x70, 0x00, 0x19, 0xfa]);
+    expect(indexOfBytes(bytes, [0x1c, 0x2e, 0x1b, 0x74, 0x02])).toBeGreaterThan(0);
+    expect(Array.from(bytes.slice(-4))).toEqual([0x1d, 0x56, 0x42, 0x00]);
+
+    const closed = buildEscPosTicket(lines, { openCashDrawer: false, paperWidthMm: 80 });
+    expect(indexOfBytes(closed, [0x1b, 0x70])).toBe(-1);
   });
 
-  it('builds ESC/POS thermal ticket byte streams with optional RJ11 cash drawer pulse', () => {
-    const sampleSale: SaleDto = {
-      id: 'sale-1',
-      folio: 42,
-      terminalId: 'CAJA-1',
-      workerId: 'w-1',
-      workerName: 'Caja 1',
-      customerId: null,
-      customerName: null,
-      priceList: 'retail',
-      status: 'completed',
-      totalCents: 18500,
-      createdAt: '2026-10-25T12:00:00.000Z',
-      voidedReason: null,
-      voidedAt: null,
-      replacesSaleId: null,
-      items: [
-        {
-          id: 'item-1',
-          productId: 'p-1',
-          productName: 'Camarón Cristal',
-          baseUnit: 'kg',
-          presentationId: null,
-          presentationName: null,
-          qtyMilli: 1000,
-          unitPriceCents: 18500,
-          lineTotalCents: 18500,
-          batchesConsumed: [],
-        },
-      ],
-      payments: [{ id: 'pay-1', method: 'cash', amountCents: 18500 }],
-    };
+  it('sends Spanish accents as single bytes of code page 850, never as UTF-8', () => {
+    expect(encodeCp850('áéíóúñÑü¿¡')).toEqual([0xa0, 0x82, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0x81, 0xa8, 0xad]);
+    expect(encodeCp850('n\u0303')).toEqual([0xa4]); // n + combining tilde, as macOS writes it
+    expect(String.fromCharCode(...encodeCp850('“ā”🦐'))).toBe('"a"?');
+    const bytes = buildEscPosTicket(buildSaleTicket(sampleSale), { paperWidthMm: 80 });
+    expect(indexOfBytes(bytes, [0xc3])).toBe(-1);
+  });
 
-    const withDrawer = buildEscPosBuffer(sampleSale, { openCashDrawer: true, paperWidthMm: 80 });
-    expect(Array.from(withDrawer.slice(0, 7))).toEqual([0x1b, 0x40, 0x1b, 0x70, 0x00, 0x19, 0xfa]);
-    expect(buildTestEscPosBuffer('CAJA-1', 58).byteLength).toBeGreaterThan(40);
+  it('never writes past the edge of 58 mm or 80 mm paper, even with long names', () => {
+    const long = {
+      ...sampleSale,
+      items: [{ ...sampleSale.items[0]!, productName: 'Camarón cristal grande sin cabeza extra seleccionado del Pacífico' }],
+    };
+    for (const columns of [32, 48]) {
+      const rows = renderTicketText(buildSaleTicket(long), columns).split('\n');
+      expect(Math.max(...rows.map((r) => r.length))).toBeLessThanOrEqual(columns);
+      const total = rows.find((r) => r.startsWith('Total'))!;
+      expect(total).toHaveLength(columns);
+      expect(total.endsWith('$185.00')).toBe(true);
+    }
+  });
+
+  it('prints raw to ticket printers, through the driver to PDF, and says so when there is none', async () => {
+    const printer = new EscPosReceiptPrinter();
+    expect(await printer.printSaleReceipt(sampleSale)).toMatchObject({ printed: false });
+
+    const jobs: string[] = [];
+    printer.attachOsDelegate({
+      listPrinters: async () => [],
+      printText: async (_text, config) => void jobs.push(`driver:${config.deviceName}`),
+      sendRaw: async (data, name) => void jobs.push(`raw:${name}:${data.length > 10 ? 'ticket' : 'x'}`),
+    });
+    printer.configure({ deviceName: 'POS-80', paperWidthMm: 80, openCashDrawer: true });
+    expect(await printer.printSaleReceipt(sampleSale)).toEqual({ printed: true });
+    expect(await printer.openCashDrawer()).toEqual({ printed: true });
+    printer.configure({ deviceName: 'Microsoft Print to PDF', paperWidthMm: 80, openCashDrawer: true });
+    expect(await printer.printSaleReceipt(sampleSale)).toEqual({ printed: true });
+    expect((await printer.openCashDrawer()).printed).toBe(false);
+    expect(jobs).toEqual(['raw:POS-80:ticket', 'raw:POS-80:ticket', 'driver:Microsoft Print to PDF']);
   });
 });
