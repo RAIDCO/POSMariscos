@@ -300,7 +300,7 @@ export class PosService {
   /** Uploads what is pending. Without a cloud configured it does nothing and everything waits. */
   syncPendingOutbox(): Promise<SyncResultDto> { return this.repo.syncPendingOutbox(this.clock.nowIso()); }
 
-  configureCloudSync(input: ConfigureCloudSyncInput): CloudSyncStatusDto {
+  async configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto> {
     this.requirePin(input.pin, 'configure_cloud_sync', input.workerId, 'settings', 'supabase_sync');
     const { pin: _pin, ...settings } = input;
     return this.repo.configureCloudSync(settings, this.clock.nowIso());

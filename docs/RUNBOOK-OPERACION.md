@@ -16,6 +16,12 @@ npm.cmd run dev
 npm.cmd run electron:start
 ```
 
+La primera vez, o después de actualizar Electron, `electron:start` descarga el programa (más de 100 MB). Hazlo con internet antes de llevar la computadora a la tienda.
+
+**El navegador y la ventana de escritorio guardan datos aparte.** Lo que registras en uno no aparece en el otro:
+- Navegador (`npm run dev`): `pos-data` dentro del proyecto. Úsalo solo para practicar.
+- Ventana de escritorio: `%APPDATA%\mariscos-pos\pos-data`. Esta es la de la tienda.
+
 ## 2. PIN de Encargado
 - **PIN inicial por defecto:** `1234`. Cámbialo en **Ajustes, Negocio** antes de abrir.
 - **Acciones que NO piden PIN:** Vender en cualquiera de las pestañas de trabajadores (`Mari`, `Don Pepe`, `Juan`, `Caja 4`) y registrar salidas rápidas de inventario **"Para Casa / Comida"** (`home_use`).
@@ -31,10 +37,10 @@ npm.cmd run electron:start
 - **Bloqueo de seguridad:** 5 intentos fallidos bloquean el PIN por 5 minutos y quedan registrados en `audit_log`.
 
 ## 3. Respaldo y Recuperación ante Cortes de Luz
-- La base de datos local SQLite corre en modo **WAL (Write-Ahead Logging)** en `pos-data/mariscos-pos.db`.
+- La base de datos local SQLite corre en modo **WAL (Write-Ahead Logging)** en `mariscos-pos.db`, dentro de la carpeta `pos-data` que dice la sección 1.
 - Si se va la luz a mitad del día, los carritos abiertos de cada trabajador, las ventas cobradas, los lotes de refrigeración y las cuentas de Fiado quedan guardados en disco automáticamente.
 - Para crear un respaldo en caliente sin cerrar la caja: ve a **Ajustes, Nube y respaldos, Hacer una copia**.
-- Para restaurar un respaldo en una computadora nueva: reemplaza `pos-data/mariscos-pos.db` con el archivo `mariscos-backup-*.db` más reciente.
+- Para restaurar un respaldo: cierra el programa, mueve a otra carpeta los archivos `mariscos-pos.db`, `mariscos-pos.db-wal` y `mariscos-pos.db-shm` (los que haya), y pon en su lugar el `mariscos-backup-*.db` más reciente con el nombre `mariscos-pos.db`. Si se queda un `-wal` viejo junto al respaldo, la base se puede dañar.
 - Antes de actualizar la base a una versión nueva, el programa guarda solo una copia `antes-de-actualizar-*.db`.
 - No dejes `pos-data` dentro de OneDrive en la computadora de la tienda: OneDrive puede copiar la base a medio escribir.
 

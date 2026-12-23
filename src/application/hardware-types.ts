@@ -1,8 +1,6 @@
 export interface SystemPrinterDto {
   name: string;
   displayName: string;
-  isDefault: boolean;
-  status: number;
 }
 
 /**

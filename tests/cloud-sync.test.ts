@@ -23,7 +23,7 @@ describe('What gets uploaded', () => {
     s.service.upsertCartItem(s.cart.id, product.id, null, 1000);
     await s.service.completeSale({ cartId: s.cart.id, payments: [{ method: 'fiado', amountCents: 20_000 }] });
     s.service.adjustInventory({ productId: product.id, qtyDeltaMilli: -500, reason: 'shrinkage', workerId: s.worker.id });
-    s.configure();
+    await s.configure();
 
     const { sent, fetchFn } = recordingFetch();
     const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn);
@@ -39,7 +39,7 @@ describe('What gets uploaded', () => {
 
   it('never sends the PIN, the cloud login or other settings', async () => {
     const s = connectedStore();
-    s.configure({ email: 'caja@tienda.mx', password: 'secreto-123' });
+    await s.configure({ email: 'caja@tienda.mx', password: 'secreto-123' });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }))));
     const { sent, fetchFn } = recordingFetch();
     // Sign-in goes through the same function, so look only at the data requests.
@@ -57,7 +57,7 @@ describe('What gets uploaded', () => {
     const product = s.addProduct('Uno');
     s.service.upsertProduct({ ...product, name: 'Dos' });
     s.service.upsertProduct({ ...product, name: 'Tres' });
-    s.configure();
+    await s.configure();
     const { sent, fetchFn } = recordingFetch();
     await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn);
 
@@ -71,7 +71,7 @@ describe('What gets uploaded', () => {
     const s = connectedStore();
     s.db.prepare(`INSERT INTO suppliers (id, name, updated_at) VALUES ('sup-x', 'X', 'x')`).run();
     s.db.prepare(`DELETE FROM suppliers WHERE id = 'sup-x'`).run();
-    s.configure();
+    await s.configure();
     const { sent, fetchFn } = recordingFetch();
     await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn);
     const event = sent.flatMap((r) => r.body).find((e) => e.record_id === 'sup-x');
@@ -81,7 +81,7 @@ describe('What gets uploaded', () => {
   it('splits a long history into several requests', async () => {
     const s = connectedStore();
     for (let i = 0; i < 700; i++) s.service.createSupplier(`Proveedor ${i}`, null);
-    s.configure();
+    await s.configure();
     const { sent, fetchFn } = recordingFetch();
     const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn);
     expect(sent.length).toBeGreaterThanOrEqual(3);
@@ -102,7 +102,7 @@ describe('When it uploads', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(s.pending()).toBe(before);
 
-    s.configure();
+    await s.configure();
     const { sent, fetchFn } = recordingFetch();
     vi.stubGlobal('fetch', fetchFn);
     await s.service.syncPendingOutbox();
@@ -114,7 +114,7 @@ describe('When it uploads', () => {
   it('keeps everything pending, with the reason, when there is no internet', async () => {
     const s = connectedStore();
     const product = s.addProduct();
-    s.configure();
+    await s.configure();
     const offline: typeof fetch = () => Promise.reject(new Error('Network unreachable'));
     const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), offline);
     expect(res.syncedCount).toBe(0);
@@ -128,7 +128,7 @@ describe('When it uploads', () => {
   it('does not lose a change made while the upload was travelling', async () => {
     const s = connectedStore();
     const product = s.addProduct('Antes');
-    s.configure();
+    await s.configure();
     let changed = false;
     const { fetchFn } = recordingFetch(() => {
       if (changed) return;
@@ -145,7 +145,7 @@ describe('When it uploads', () => {
 
   it('the timer and the button never upload at the same time', async () => {
     const s = connectedStore();
-    s.configure();
+    await s.configure();
     const { sent, fetchFn } = recordingFetch();
     const both = await Promise.all([
       syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn),
@@ -158,16 +158,16 @@ describe('When it uploads', () => {
   it('uploads the whole history again when the project changes', async () => {
     const s = connectedStore();
     const product = s.addProduct();
-    s.configure();
+    await s.configure();
     await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), recordingFetch().fetchFn);
-    s.configure();
+    await s.configure();
     expect(s.pendingOf(product.id)).toBe(0); // same project: nothing to repeat
-    s.configure({ supabaseUrl: 'https://tienda-b.supabase.co' });
+    await s.configure({ supabaseUrl: 'https://tienda-b.supabase.co' });
     expect(s.pendingOf(product.id)).toBe(1);
 
     await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), recordingFetch().fetchFn);
-    s.configure({ supabaseUrl: null });
-    s.configure({ supabaseUrl: 'https://tienda-c.supabase.co' });
+    await s.configure({ supabaseUrl: null });
+    await s.configure({ supabaseUrl: 'https://tienda-c.supabase.co' });
     expect(s.pendingOf(product.id)).toBe(1); // also when it was disconnected in between
   });
 

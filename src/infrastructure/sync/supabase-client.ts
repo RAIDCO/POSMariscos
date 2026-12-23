@@ -1,4 +1,4 @@
-import type { CloudCredentials } from './cloud-credentials';
+import type { CloudCredentials, CloudSettings } from './cloud-credentials';
 
 export type FetchLike = typeof fetch;
 
@@ -22,10 +22,10 @@ const EVENTS_PATH = '/rest/v1/pos_cloud_events';
 const REQUEST_TIMEOUT_MS = 15_000;
 const sessions = new Map<string, CloudSession>();
 
-const sessionKey = (creds: CloudCredentials) => `${creds.supabaseUrl}|${creds.email}`;
+const sessionKey = (creds: CloudSettings) => `${creds.supabaseUrl}|${creds.email}`;
 
 /** Forget the login, for example after changing the password. */
-export function forgetCloudSession(creds: CloudCredentials): void {
+export function forgetCloudSession(creds: CloudSettings): void {
   sessions.delete(sessionKey(creds));
 }
 

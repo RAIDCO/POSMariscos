@@ -266,7 +266,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
   syncPendingOutbox(nowIso: string): Promise<SyncResultDto> {
     return cloudSyncRepo.syncPendingOutboxWithCloud(this.ctx, nowIso);
   }
-  configureCloudSync(input: Omit<ConfigureCloudSyncInput, 'pin'>, nowIso: string): CloudSyncStatusDto {
+  configureCloudSync(input: Omit<ConfigureCloudSyncInput, 'pin'>, nowIso: string): Promise<CloudSyncStatusDto> {
     return cloudSyncRepo.configureCloudSync(this.ctx, input, nowIso);
   }
   testCloudConnection(): Promise<CloudConnectionTestResultDto> {

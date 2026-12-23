@@ -25,14 +25,16 @@ app.on('second-instance', () => {
 });
 
 /** The cloud password is readable only by this Windows user. */
-function createWindowsCipher(): SecretCipher | undefined {
-  if (!safeStorage.isEncryptionAvailable()) return undefined;
+async function createWindowsCipher(): Promise<SecretCipher | undefined> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return undefined;
   return {
-    encrypt: (plain) => `enc:${safeStorage.encryptString(plain).toString('base64')}`,
-    decrypt: (stored) => {
+    encrypt: async (plain) =>
+      `enc:${(await safeStorage.encryptStringAsync(plain)).toString('base64')}`,
+    decrypt: async (stored) => {
       if (!stored.startsWith('enc:')) return null;
       try {
-        return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64'));
+        return (await safeStorage.decryptStringAsync(Buffer.from(stored.slice(4), 'base64')))
+          .result;
       } catch {
         return null;
       }
@@ -77,7 +79,7 @@ function createWindow(): void {
   }
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   // Quitting takes a moment; without this the second copy would still open the store's database.
   if (!isOnlyInstance) return;
   applyDevPolicy(session.defaultSession);
@@ -125,7 +127,7 @@ void app.whenReady().then(() => {
 
   if (!app.isPackaged) loadPublicCloudEnv(getAppRootDir());
   const { dbPath, backupDir } = resolveDefaultDbPaths(app.getPath('userData'));
-  const runtime = createPosRuntime(dbPath, backupDir, createWindowsCipher());
+  const runtime = createPosRuntime(dbPath, backupDir, await createWindowsCipher());
   runtime.printer.attachOsDelegate(createElectronPrinterDelegate(() => mainWindow));
 
   startAutoSync(runtime);

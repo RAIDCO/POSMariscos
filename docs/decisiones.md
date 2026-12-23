@@ -77,3 +77,12 @@
   4. **Casa sin PIN** se queda como dice SPEC.md; solo un conteo puede sumar existencias.
   5. **Ventana:** la política de contenido va dentro de la página compilada, porque los encabezados no llegan a archivos locales.
 - **No se hizo:** esconder la báscula y el lector de práctica (hacen falta para probar antes de comprar) ni quitar el contorno de los refris.
+
+## 2026-12-23 — ADR-15: Electron 45 y better-sqlite3 13
+- **Contexto:** Electron 34 ya no recibía correcciones de seguridad.
+- **Decisión:**
+  1. **better-sqlite3 13** trae un solo archivo que sirve para Node y para Electron. Se quitó el código que buscaba un archivo distinto para cada versión.
+  2. **La contraseña de la nube** usa las funciones asíncronas de `safeStorage`, porque Electron 46 quita las otras. Guardar la conexión ahora espera a Windows y después escribe todo junto.
+  3. Electron ya no dice cuál impresora es la predeterminada. Ninguna pantalla lo usaba, así que se quitó.
+  4. Electron ya no se descarga con `npm install`, sino la primera vez que se abre.
+- **Pendiente:** `npm audit` todavía marca `vitest` (solo pruebas) y `zod`, que piden otra versión mayor.

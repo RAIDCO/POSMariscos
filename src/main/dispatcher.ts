@@ -52,14 +52,7 @@ export function createPosRuntime(
     fs.mkdirSync(backupDir, { recursive: true });
   }
 
-  const abi = process.versions.modules;
-  const abiBindingPath = path.resolve(
-    process.cwd(),
-    `node_modules/better-sqlite3/build/Release/better_sqlite3_abi${abi}.node`,
-  );
-  const db = fs.existsSync(abiBindingPath)
-    ? new Database(dbPath, { nativeBinding: abiBindingPath })
-    : new Database(dbPath);
+  const db = new Database(dbPath);
   const clock: ClockPort = { nowIso: () => new Date().toISOString(), nowMs: () => Date.now() };
   const idGen: IdGenPort = { nextId: () => randomUUID() };
 

@@ -6,27 +6,32 @@ import type { CloudSyncStatusDto } from '../../application/types';
  * by Windows (Electron safeStorage); the browser development mode has nothing better than plain text.
  */
 export interface SecretCipher {
-  encrypt(plain: string): string;
+  encrypt(plain: string): Promise<string>;
   /** null when it was encrypted by another user or computer. */
-  decrypt(stored: string): string | null;
+  decrypt(stored: string): Promise<string | null>;
 }
 
 const PLAIN_PREFIX = 'plain:';
 
 export const plainTextCipher: SecretCipher = {
-  encrypt: (plain) => `${PLAIN_PREFIX}${plain}`,
-  decrypt: (stored) => (stored.startsWith(PLAIN_PREFIX) ? stored.slice(PLAIN_PREFIX.length) : null),
+  encrypt: (plain) => Promise.resolve(`${PLAIN_PREFIX}${plain}`),
+  decrypt: (stored) =>
+    Promise.resolve(stored.startsWith(PLAIN_PREFIX) ? stored.slice(PLAIN_PREFIX.length) : null),
 };
 
-export interface CloudCredentials {
+/** Everything about the cloud that can be read without opening the password. */
+export interface CloudSettings {
   supabaseUrl: string | null;
   supabaseKey: string | null;
   email: string | null;
-  /** null when there is none, or when it was saved by another Windows user or computer. */
-  password: string | null;
   hasPassword: boolean;
   lastSyncAt: string | null;
   lastSyncError: string | null;
+}
+
+export interface CloudCredentials extends CloudSettings {
+  /** null when there is none, or when it was saved by another Windows user or computer. */
+  password: string | null;
 }
 
 /**
@@ -80,34 +85,39 @@ function publicKeyFromEnv(): string | null {
 }
 
 /** The cloud answers nobody without the store account, so an address and a key are not enough. */
-export function isCloudReady(creds: CloudCredentials): boolean {
+export function isCloudReady(creds: CloudSettings): boolean {
   return Boolean(creds.supabaseUrl && creds.supabaseKey && creds.email && creds.hasPassword);
 }
 
-export function readCloudCredentials(
-  db: Database.Database,
-  cipher: SecretCipher = plainTextCipher,
-): CloudCredentials {
-  const get = (key: string): string | null => {
-    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined;
-    return row && row.value.trim() !== '' ? row.value.trim() : null;
-  };
-  const storedPassword = get('supabase_password');
+function readSetting(db: Database.Database, key: string): string | null {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+    | { value: string }
+    | undefined;
+  return row && row.value.trim() !== '' ? row.value.trim() : null;
+}
+
+export function readCloudSettings(db: Database.Database): CloudSettings {
   return {
-    supabaseUrl: get('supabase_url') ?? process.env['SUPABASE_URL'] ?? null,
-    supabaseKey: get('supabase_anon_key') ?? publicKeyFromEnv(),
-    email: get('supabase_email'),
-    password: storedPassword ? cipher.decrypt(storedPassword) : null,
-    hasPassword: storedPassword !== null,
-    lastSyncAt: get('last_cloud_sync_at'),
-    lastSyncError: get('last_cloud_sync_error'),
+    supabaseUrl: readSetting(db, 'supabase_url') ?? process.env['SUPABASE_URL'] ?? null,
+    supabaseKey: readSetting(db, 'supabase_anon_key') ?? publicKeyFromEnv(),
+    email: readSetting(db, 'supabase_email'),
+    hasPassword: readSetting(db, 'supabase_password') !== null,
+    lastSyncAt: readSetting(db, 'last_cloud_sync_at'),
+    lastSyncError: readSetting(db, 'last_cloud_sync_error'),
   };
 }
 
+export async function readCloudCredentials(
+  db: Database.Database,
+  cipher: SecretCipher = plainTextCipher,
+): Promise<CloudCredentials> {
+  const settings = readCloudSettings(db);
+  const stored = readSetting(db, 'supabase_password');
+  return { ...settings, password: stored ? await cipher.decrypt(stored) : null };
+}
+
 export function getCloudSyncStatusDto(db: Database.Database): CloudSyncStatusDto {
-  const creds = readCloudCredentials(db);
+  const creds = readCloudSettings(db);
   const configured = isCloudReady(creds);
   return {
     configured,
@@ -126,14 +136,11 @@ export function saveCloudCredentials(
     supabaseUrl: string | null;
     supabaseKey: string | null;
     email?: string | null | undefined;
-    password?: string | null | undefined;
+    /** Already encrypted. */
+    storedPassword?: string | null | undefined;
   },
   nowIso: string,
-  cipher: SecretCipher = plainTextCipher,
 ): CloudSyncStatusDto {
-  if (input.supabaseKey && isServiceRoleKey(input.supabaseKey)) {
-    throw new Error('Secret Supabase key is not allowed');
-  }
   const url = input.supabaseUrl ? input.supabaseUrl.trim().replace(/\/+$/, '') : '';
   setSetting(db, 'supabase_url', url, nowIso);
   if (input.supabaseKey !== null) {
@@ -142,8 +149,8 @@ export function saveCloudCredentials(
   if (input.email !== undefined) {
     setSetting(db, 'supabase_email', input.email?.trim() ?? '', nowIso);
   }
-  if (input.password) {
-    setSetting(db, 'supabase_password', cipher.encrypt(input.password), nowIso);
+  if (input.storedPassword) {
+    setSetting(db, 'supabase_password', input.storedPassword, nowIso);
   }
   if (!url) {
     // Disconnecting leaves no login behind.

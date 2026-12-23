@@ -176,7 +176,7 @@ describe('POS Upgrades & Regression Guards', () => {
 
     printer.attachOsDelegate({
       async listPrinters() {
-        return [{ name: 'POS-80', displayName: 'POS-80 Térmica', isDefault: true, status: 0 }];
+        return [{ name: 'POS-80', displayName: 'POS-80 Térmica' }];
       },
       async printText(text, config, title) {
         printedJobs.push({ title, deviceName: config.deviceName, text });

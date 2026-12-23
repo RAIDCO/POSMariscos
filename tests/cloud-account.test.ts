@@ -19,7 +19,7 @@ afterEach(() => {
 describe('Cloud account (INV-14: secrets stay out of the screens and the log)', () => {
   it('signs in with the store account and uses that session, only signing in once', async () => {
     const s = connectedStore();
-    s.configure({ supabaseAnonKey: 'sb_publishable_abc123456', email: 'caja@tienda.mx', password: 'clave' });
+    await s.configure({ supabaseAnonKey: 'sb_publishable_abc123456', email: 'caja@tienda.mx', password: 'clave' });
     const calls: { url: string; headers: Record<string, string> }[] = [];
     const cloud: typeof fetch = async (input, init) => {
       const url = String(input);
@@ -39,7 +39,7 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
 
   it('explains a wrong password, a missing permission and missing tables in plain words', async () => {
     const s = connectedStore();
-    s.configure({ email: 'otra@tienda.mx', password: 'mala' });
+    await s.configure({ email: 'otra@tienda.mx', password: 'mala' });
     const answer = (status: number): typeof fetch => async (input) =>
       String(input).includes('/auth/') && status !== 400
         ? new Response(JSON.stringify({ access_token: 'x' }))
@@ -49,7 +49,7 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
     expect((await testCloudConnection(s.ctx, answer(404))).message).toContain('cloud:push');
   });
 
-  it('takes only the public values from .env, and is not connected until there is an account', () => {
+  it('takes only the public values from .env, and is not connected until there is an account', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-env-'));
     fs.writeFileSync(
       path.join(dir, '.env'),
@@ -65,7 +65,7 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
     const s = connectedStore();
     const status = () => s.service.getHealthStatus().cloudSync;
     expect(status()).toMatchObject({ configured: false, supabaseUrl: 'https://x.supabase.co' });
-    s.configure({ supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: null });
+    await s.configure({ supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: null });
     expect(status()?.configured).toBe(true);
     vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_secret_abc');
     expect(status()?.configured).toBe(false);
@@ -73,34 +73,34 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
 
   it('asks for the password again when this computer cannot read it, instead of uploading as nobody', async () => {
     const s = connectedStore();
-    s.configure();
-    const ctx = { ...s.ctx, cipher: { encrypt: (p: string) => p, decrypt: () => null } };
+    await s.configure();
+    const ctx = { ...s.ctx, cipher: { encrypt: async (p: string) => p, decrypt: async () => null } };
     const cloud = vi.fn<typeof fetch>();
     expect((await testCloudConnection(ctx, cloud)).message).toContain('Escríbela otra vez');
     expect(cloud).not.toHaveBeenCalled();
   });
 
-  it('leaves no login behind when it is disconnected', () => {
+  it('leaves no login behind when it is disconnected', async () => {
     const s = connectedStore();
-    s.configure();
-    expect(s.configure({ supabaseUrl: null }).configured).toBe(false);
+    await s.configure();
+    expect((await s.configure({ supabaseUrl: null })).configured).toBe(false);
     const left = s.db.prepare(`SELECT value FROM settings WHERE key IN ('supabase_password', 'supabase_email')`);
     expect(left.all()).toEqual([{ value: '' }, { value: '' }]);
   });
 
-  it('refuses secret keys, old and new format', () => {
+  it('refuses secret keys, old and new format', async () => {
     const s = connectedStore();
     const claims = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
     for (const key of ['sb_secret_abcdef', `eyJhbGciOiJIUzI1NiJ9.${claims}.firma`]) {
-      expect(() => s.configure({ supabaseAnonKey: key })).toThrow('not allowed');
+      await expect(s.configure({ supabaseAnonKey: key })).rejects.toThrow('not allowed');
     }
     expect(s.service.getHealthStatus().cloudSync?.configured).toBe(false);
   });
 
-  it('masks the key and never shows the password or writes it to the log', () => {
+  it('masks the key and never shows the password or writes it to the log', async () => {
     const s = connectedStore();
     expect(maskSecretKey(LEGACY_KEY)).toBe('eyJh••••5678');
-    const status = s.configure({ supabaseUrl: `${URL_A}/`, email: 'caja@tienda.mx', password: 'clave-larga' });
+    const status = await s.configure({ supabaseUrl: `${URL_A}/`, email: 'caja@tienda.mx', password: 'clave-larga' });
     expect(status).toMatchObject({ configured: true, supabaseUrl: URL_A, maskedApiKey: 'eyJh••••5678', email: 'caja@tienda.mx' });
     const visible = JSON.stringify([status, s.service.listAuditLogs(), s.service.getHealthStatus()]);
     expect(visible).not.toContain(LEGACY_KEY);
@@ -109,9 +109,12 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
 
   it('protects the saved password with the cipher it was given', async () => {
     const s = connectedStore();
-    const cipher = { encrypt: (p: string) => `enc:${p.split('').reverse().join('')}`, decrypt: () => null };
+    const cipher = {
+      encrypt: async (p: string) => `enc:${p.split('').reverse().join('')}`,
+      decrypt: async () => null,
+    };
     const { configureCloudSync } = await import('../src/infrastructure/db/repos/cloud-sync-repo');
-    configureCloudSync(
+    await configureCloudSync(
       { ...s.ctx, cipher },
       { supabaseUrl: URL_A, supabaseAnonKey: LEGACY_KEY, email: 'a@b.mx', password: 'abc', workerId: s.worker.id },
       s.clock.nowIso(),

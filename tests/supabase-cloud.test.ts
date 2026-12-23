@@ -90,7 +90,7 @@ describe('Supabase migrations on a real Postgres', () => {
 
   it('receives a whole store and answers it through the views; repeating changes nothing (INV-12)', async () => {
     const s = createStore();
-    s.service.configureCloudSync({
+    await s.service.configureCloudSync({
       supabaseUrl: 'https://x.supabase.co',
       supabaseAnonKey: 'sb_publishable_x',
       email: 'caja@tienda.mx',
@@ -135,7 +135,7 @@ describe('Supabase migrations on a real Postgres', () => {
 
     for (const intruder of [STRANGER, null]) {
       const s = createStore();
-      s.service.configureCloudSync({
+      await s.service.configureCloudSync({
         supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'sb_publishable_x',
         email: 'caja@tienda.mx', password: 'clave', workerId: s.worker.id, pin: '1234',
       });

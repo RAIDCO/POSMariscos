@@ -5,7 +5,10 @@ import type {
 } from '../../../application/types';
 import {
   isCloudReady,
+  isServiceRoleKey,
+  plainTextCipher,
   readCloudCredentials,
+  readCloudSettings,
   saveCloudCredentials,
   setLastSyncResult,
   setSetting,
@@ -107,7 +110,7 @@ async function syncAllPending(
   nowIso: string,
   fetchFn: FetchLike,
 ): Promise<SyncResultDto> {
-  const creds = readCloudCredentials(ctx.db, ctx.cipher);
+  const creds = await readCloudCredentials(ctx.db, ctx.cipher);
   // Without a cloud nothing is marked: everything waits, and goes up the day it is connected.
   if (!isCloudReady(creds)) return { syncedCount: 0, mode: 'not_configured' };
 
@@ -147,7 +150,7 @@ export function compactOutbox(ctx: DbContext): void {
     );`);
 }
 
-export function configureCloudSync(
+export async function configureCloudSync(
   ctx: DbContext,
   input: {
     supabaseUrl: string | null;
@@ -157,8 +160,15 @@ export function configureCloudSync(
     workerId: string;
   },
   nowIso: string,
-): CloudSyncStatusDto {
-  const before = readCloudCredentials(ctx.db, ctx.cipher);
+): Promise<CloudSyncStatusDto> {
+  if (input.supabaseAnonKey && isServiceRoleKey(input.supabaseAnonKey)) {
+    throw new Error('Secret Supabase key is not allowed');
+  }
+  // Windows takes a moment to encrypt; from here on everything is saved in one go.
+  const storedPassword = input.password
+    ? await (ctx.cipher ?? plainTextCipher).encrypt(input.password)
+    : null;
+  const before = readCloudSettings(ctx.db);
   forgetCloudSession(before);
   const status = saveCloudCredentials(
     ctx.db,
@@ -166,12 +176,11 @@ export function configureCloudSync(
       supabaseUrl: input.supabaseUrl,
       supabaseKey: input.supabaseAnonKey,
       email: input.email,
-      password: input.password,
+      storedPassword,
     },
     nowIso,
-    ctx.cipher,
   );
-  forgetCloudSession(readCloudCredentials(ctx.db, ctx.cipher));
+  forgetCloudSession(readCloudSettings(ctx.db));
 
   if (status.configured && status.supabaseUrl) {
     // Remembered apart from the address, so disconnecting in between does not hide the change.
@@ -210,7 +219,7 @@ export async function testCloudConnection(
   ctx: DbContext,
   fetchFn: FetchLike = fetch,
 ): Promise<CloudConnectionTestResultDto> {
-  const creds = readCloudCredentials(ctx.db, ctx.cipher);
+  const creds = await readCloudCredentials(ctx.db, ctx.cipher);
   if (!isCloudReady(creds)) {
     return {
       ok: false,

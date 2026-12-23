@@ -211,7 +211,7 @@ export interface PosRepositoryPort {
   configureCloudSync(
     input: Omit<ConfigureCloudSyncInput, 'pin'>,
     nowIso: string,
-  ): CloudSyncStatusDto;
+  ): Promise<CloudSyncStatusDto>;
   testCloudConnection(): Promise<CloudConnectionTestResultDto>;
 }
 

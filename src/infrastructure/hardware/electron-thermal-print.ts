@@ -60,8 +60,6 @@ export function createElectronPrinterDelegate(
       return printers.map((p) => ({
         name: p.name,
         displayName: p.displayName || p.name,
-        isDefault: Boolean(p.isDefault),
-        status: p.status,
       }));
     },
 
