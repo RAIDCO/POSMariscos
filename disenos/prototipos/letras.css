@@ -1,0 +1,21 @@
+@font-face{font-family:'Archivo';src:url(fuentes/archivo-latin-standard-normal.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:block}
+@font-face{font-family:'Bricolage';src:url(fuentes/bricolage-grotesque-latin-standard-normal.woff2) format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:block}
+@font-face{font-family:'Alfa Slab One';src:url(fuentes/alfa-slab-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Shrikhand';src:url(fuentes/shrikhand-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Lilita One';src:url(fuentes/lilita-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Baloo 2';src:url(fuentes/baloo-2-latin-wght-normal.woff2) format('woff2');font-weight:400 800;font-display:block}
+@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
+@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:block}
+@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
+@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'Kalam';src:url(fuentes/kalam-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Kalam';src:url(fuentes/kalam-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#222}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#stage{position:absolute;left:50%;top:50%;overflow:hidden;transform-origin:0 0;-webkit-font-smoothing:antialiased}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

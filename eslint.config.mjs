@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'dist', 'dist-electron', 'out', 'coverage', 'scripts'] },
+  { ignores: ['node_modules', 'dist', 'dist-electron', 'out', 'coverage', 'scripts', 'disenos'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -78,13 +78,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            '**/infrastructure/**',
-            '**/main/**',
-            'electron',
-            'better-sqlite3',
-            'node:*',
-          ],
+          patterns: ['**/infrastructure/**', '**/main/**', 'electron', 'better-sqlite3', 'node:*'],
         },
       ],
     },

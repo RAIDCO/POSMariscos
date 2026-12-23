@@ -2,6 +2,9 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 @import '@fontsource-variable/big-shoulders-display';
 
+/* The design proposals are not part of the app. */
+@source not '../../disenos';
+
 /*
  * "Azulejo y hielo" — tile & ice.
  * Cool tile-white canvas, deep sea ink, Talavera cobalt for the one primary action per screen,
