@@ -139,8 +139,8 @@ export const cashMovementSchema = z.object({
 });
 
 export const dateRangeSchema = z.object({
-  fromIso: z.string().datetime().nullable(),
-  toIso: z.string().datetime().nullable(),
+  fromIso: z.iso.datetime().nullable(),
+  toIso: z.iso.datetime().nullable(),
 });
 
 export const fridgeSchema = z.object({

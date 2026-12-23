@@ -85,4 +85,12 @@
   2. **La contraseña de la nube** usa las funciones asíncronas de `safeStorage`, porque Electron 46 quita las otras. Guardar la conexión ahora espera a Windows y después escribe todo junto.
   3. Electron ya no dice cuál impresora es la predeterminada. Ninguna pantalla lo usaba, así que se quitó.
   4. Electron ya no se descarga con `npm install`, sino la primera vez que se abre.
-- **Pendiente:** `npm audit` todavía marca `vitest` (solo pruebas) y `zod`, que piden otra versión mayor.
+
+## 2026-12-23 — ADR-16: Instalador para la tienda
+- **Contexto:** El programa solo abría con un comando desde la carpeta del proyecto.
+- **Decisión:**
+  1. `npm run installer` usa **electron-builder** (NSIS, por usuario, un solo clic). Configuración en `electron-builder.mjs`.
+  2. Los datos viven siempre en `%APPDATA%\mariscos-pos`, sin importar el nombre del programa. Actualizar o desinstalar no los toca.
+  3. Lleva la dirección y la llave **pública** de la nube. El script no acepta una llave que no sea `sb_publishable_`.
+  4. Se apagan los modos de Electron que dejarían usar el programa como Node o cambiarle el código.
+  5. No está firmado: un certificado cuesta dinero y es una sola computadora. No se actualiza solo.

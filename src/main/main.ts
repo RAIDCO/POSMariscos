@@ -4,7 +4,7 @@ import type { SerialPortInfoDto } from '../application/hardware-types';
 import { createElectronPrinterDelegate } from '../infrastructure/hardware/electron-thermal-print';
 import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import { startAutoSync } from './auto-sync';
-import { loadPublicCloudEnv } from './dev-env';
+import { loadInstalledCloudEnv, loadPublicCloudEnv } from './dev-env';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
 import { applyDevPolicy, assertOwnWindow, lockNavigation } from './window-security';
 
@@ -13,7 +13,15 @@ let pendingSerialCallback: ((portId: string) => void) | null = null;
 
 // A practice folder gets its own window storage too, so it never mixes with the real store.
 const practiceDir = process.env['POS_DATA_DIR'];
-if (practiceDir) app.setPath('userData', path.join(practiceDir, 'electron'));
+// Otherwise always the same folder, so installing or renaming the program never hides the sales.
+app.setPath(
+  'userData',
+  practiceDir
+    ? path.join(practiceDir, 'electron')
+    : path.join(app.getPath('appData'), 'mariscos-pos'),
+);
+// The same name the installer gives its shortcut, so Windows shows a single icon in the taskbar.
+app.setAppUserModelId('mx.mariscos.pos');
 
 // Two windows writing to the same drawer would only confuse; the second one shows the first.
 const isOnlyInstance = app.requestSingleInstanceLock();
@@ -125,7 +133,8 @@ void app.whenReady().then(async () => {
     }
   });
 
-  if (!app.isPackaged) loadPublicCloudEnv(getAppRootDir());
+  if (app.isPackaged) loadInstalledCloudEnv(getAppRootDir());
+  else loadPublicCloudEnv(getAppRootDir());
   const { dbPath, backupDir } = resolveDefaultDbPaths(app.getPath('userData'));
   const runtime = createPosRuntime(dbPath, backupDir, await createWindowsCipher());
   runtime.printer.attachOsDelegate(createElectronPrinterDelegate(() => mainWindow));

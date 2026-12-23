@@ -60,7 +60,7 @@ export const storeRpcMethods: Record<string, Handler> = {
     return service.addCashMovement(input);
   },
   listSalesInRange: ({ service }, args) => {
-    const [fromIso, toIso] = z.tuple([z.string().datetime(), z.string().datetime()]).parse(args);
+    const [fromIso, toIso] = z.tuple([z.iso.datetime(), z.iso.datetime()]).parse(args);
     return service.listSalesInRange(fromIso, toIso);
   },
 };

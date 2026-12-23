@@ -7,7 +7,7 @@ import {
   testCloudConnection,
 } from '../src/infrastructure/db/repos/cloud-sync-repo';
 import { maskSecretKey } from '../src/infrastructure/sync/cloud-credentials';
-import { loadPublicCloudEnv } from '../src/main/dev-env';
+import { loadInstalledCloudEnv, loadPublicCloudEnv } from '../src/main/dev-env';
 import { connectedStore, LEGACY_KEY, URL_A } from './cloud-helpers';
 
 afterEach(() => {
@@ -69,6 +69,21 @@ describe('Cloud account (INV-14: secrets stay out of the screens and the log)', 
     expect(status()?.configured).toBe(true);
     vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_secret_abc');
     expect(status()?.configured).toBe(false);
+  });
+
+  it('takes the same public values from inside the installed program, and nothing else', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-installed-'));
+    const env: Record<string, string | undefined> = {};
+    loadInstalledCloudEnv(dir, env);
+    expect(env).toEqual({});
+    fs.mkdirSync(path.join(dir, 'dist-electron'));
+    fs.writeFileSync(
+      path.join(dir, 'dist-electron/cloud.json'),
+      JSON.stringify({ SUPABASE_URL: URL_A, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_1', SUPABASE_DB_URL: 'postgresql://x' }),
+    );
+    loadInstalledCloudEnv(dir, env);
+    fs.rmSync(dir, { recursive: true });
+    expect(env).toEqual({ SUPABASE_URL: URL_A, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_1' });
   });
 
   it('asks for the password again when this computer cannot read it, instead of uploading as nobody', async () => {

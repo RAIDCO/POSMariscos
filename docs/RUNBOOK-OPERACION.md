@@ -22,6 +22,14 @@ La primera vez, o después de actualizar Electron, `electron:start` descarga el 
 - Navegador (`npm run dev`): `pos-data` dentro del proyecto. Úsalo solo para practicar.
 - Ventana de escritorio: `%APPDATA%\mariscos-pos\pos-data`. Esta es la de la tienda.
 
+### Instalar en la computadora de la tienda
+1. En la computadora donde está el proyecto: `npm.cmd run installer`. Crea `release/Instalar Mariscos.exe`.
+2. Pásalo en una memoria USB y ábrelo con doble clic. No pide administrador ni hace preguntas; al terminar abre el programa y deja el ícono **Mariscos** en el escritorio.
+3. Windows puede decir que no conoce al autor, porque el instalador no está firmado: **Más información**, **Ejecutar de todas formas**.
+4. **Para actualizar:** haz un instalador nuevo, cierra el programa y ábrelo encima. Las ventas se quedan, y también se quedan si lo desinstalas.
+
+El instalador lleva dentro la dirección de la nube y la llave pública del `.env`, así que en la tienda solo se escribe la cuenta. Nunca lleva la dirección de la base ni su contraseña.
+
 ## 2. PIN de Encargado
 - **PIN inicial por defecto:** `1234`. Cámbialo en **Ajustes, Negocio** antes de abrir.
 - **Acciones que NO piden PIN:** Vender en cualquiera de las pestañas de trabajadores (`Mari`, `Don Pepe`, `Juan`, `Caja 4`) y registrar salidas rápidas de inventario **"Para Casa / Comida"** (`home_use`).
@@ -59,7 +67,7 @@ Sin equipo se puede practicar con **Practicar sin báscula** y con las lecturas 
 ## 5. Nube (Supabase)
 1. Copia `.env.example` como `.env` y llena las tres variables. Ese archivo no se sube a git.
    - `SUPABASE_DB_URL`: solo para los comandos `cloud:*`. La aplicación nunca la lee.
-   - `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`: la aplicación las toma en desarrollo. En la caja instalada se escriben en Ajustes.
+   - `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`: la aplicación las toma del `.env`, y el instalador las lleva dentro.
 2. `npm run cloud:look` enseña qué hay, `npm run cloud:check` dice qué falta, `npm run cloud:push` lo aplica y `npm run cloud:test` revisa quién puede leer y escribir, con cuentas de prueba que se deshacen solas.
 3. En Supabase, en Authentication, Users, crea la cuenta de la tienda (marca Auto Confirm User). Luego corre `npm run cloud:account`: solo la cuenta que elijas así puede ver y subir datos.
 4. En **Ajustes, Nube y respaldos**, pon esa cuenta (y la dirección y la llave pública, si no vienen del `.env`). Sin cuenta la nube no cuenta como conectada y no se sube nada.

@@ -39,13 +39,11 @@ export function SerialPortPicker({
   );
   return (
     <Modal
-      title={
-        ports.length > 0 ? '¿Cuál es el cable de la báscula?' : 'No se ve ningún cable conectado'
-      }
+      title={ports.length > 0 ? '¿Cuál es el cable de la báscula?' : 'No se ve ninguna báscula'}
       subtitle={
         ports.length > 0
           ? 'Si no sabes, elige el primero. Si no funciona, desconecta el cable: el que desaparezca de la lista es ese.'
-          : 'Conecta el cable de la báscula a un puerto USB, espera unos segundos e intenta de nuevo. Si sigue sin aparecer, instala el programa (driver) que venía con el cable.'
+          : 'Préndela, conecta su cable a un puerto USB, espera unos segundos e intenta de nuevo. Si sigue sin aparecer, prueba con otro cable: algunos solo dan corriente.'
       }
       onClose={() => onChoose('')}
     >

@@ -89,7 +89,7 @@ No PIN: selling, quick "took for home" adjustments.
 | INV-14 | No secret in logs, audit log or renderer bundle |
 
 ## Deferred (debt register)
-Formal CI gates/coverage ratchet, Stryker, Sentry, signed installers, full docs set. Add when there is a real deployment.
+Formal CI gates/coverage ratchet, Stryker, Sentry, signed installers, full docs set. Add when there is a real deployment. (An unsigned installer exists: `npm run installer`.)
 
 ## SQLite schema (draft v2)
 This is the first draft. The schema in force is `src/infrastructure/db/migrations.ts` and `migration-002.ts` (fridges, stock log, cash movements); `max_days_in_stock` and expiry dates are no longer used.
