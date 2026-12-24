@@ -1,21 +1,16 @@
-@font-face{font-family:'Archivo';src:url(fuentes/archivo-latin-standard-normal.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:block}
-@font-face{font-family:'Bricolage';src:url(fuentes/bricolage-grotesque-latin-standard-normal.woff2) format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:block}
-@font-face{font-family:'Alfa Slab One';src:url(fuentes/alfa-slab-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Shrikhand';src:url(fuentes/shrikhand-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Lilita One';src:url(fuentes/lilita-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Baloo 2';src:url(fuentes/baloo-2-latin-wght-normal.woff2) format('woff2');font-weight:400 800;font-display:block}
-@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
-@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
-@font-face{font-family:'Alegreya Sans';src:url(fuentes/alegreya-sans-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:block}
-@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:block}
-@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:block}
-@font-face{font-family:'Barlow Semi';src:url(fuentes/barlow-semi-condensed-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
-@font-face{font-family:'Kalam';src:url(fuentes/kalam-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Kalam';src:url(fuentes/kalam-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'Geist';src:url(fuentes/geist-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:block}
+@font-face{font-family:'Figtree';src:url(fuentes/figtree-latin-wght-normal.woff2) format('woff2');font-weight:300 900;font-display:block}
+@font-face{font-family:'Manrope';src:url(fuentes/manrope-latin-wght-normal.woff2) format('woff2');font-weight:200 800;font-display:block}
+@font-face{font-family:'Jakarta';src:url(fuentes/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2');font-weight:200 800;font-display:block}
+@font-face{font-family:'Rubik';src:url(fuentes/rubik-latin-wght-normal.woff2) format('woff2');font-weight:300 900;font-display:block}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#222}
+html,body{height:100%;overflow:hidden;background:#e4e6ea}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#stage{position:absolute;left:50%;top:50%;overflow:hidden;transform-origin:0 0;-webkit-font-smoothing:antialiased}
+button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+#stage{position:absolute;left:50%;top:50%;overflow:hidden;transform-origin:0 0;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
+ --coral:#ffab97;--sea:#a8d4f2;--sun:#ffd685;--leaf:#a3d694;--shell:#fbe3cb;--glaze:#fff;--octo:#d5b8ef;--chile:#f38a77;--pulp:#f1f8d6}
 svg{display:block}
+.ico{width:1.4em;height:1.4em;flex:none}
+.pic{display:grid;place-items:center;background:var(--tb);color:var(--tl);flex:none}.pic svg{width:var(--z,68%);height:var(--z,68%)}
+.scroll{overflow-y:auto;scrollbar-width:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
