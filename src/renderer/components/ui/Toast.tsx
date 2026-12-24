@@ -33,7 +33,7 @@ export function Toast({
         <div
           key={toast.id}
           role={failed ? 'alert' : 'status'}
-          className={`toast-enter flex max-w-md items-center gap-2.5 rounded-xl px-4 py-3 font-bold text-white shadow-[0_12px_32px_-8px_rgba(16,36,58,0.35)] ${
+          className={`toast-enter flex max-w-md items-center gap-2.5 rounded-xl px-4 py-3 font-bold text-white shadow-[0_12px_32px_-8px_rgba(6,42,56,0.35)] ${
             failed ? 'bg-chile' : 'bg-ink'
           }`}
         >
@@ -50,7 +50,7 @@ export function Toast({
                 toast.action?.run();
                 onClose();
               }}
-              className="pointer-events-auto -my-1 -mr-1.5 ml-1 min-h-[44px] shrink-0 rounded-lg bg-white px-4 text-ink hover:bg-cobalt-wash"
+              className="pointer-events-auto -my-1 -mr-1.5 ml-1 min-h-[44px] shrink-0 rounded-lg bg-white px-4 text-ink hover:bg-pino-wash"
             >
               {toast.action.label}
             </button>

@@ -119,7 +119,7 @@ export function WeighModal({
                       ? ''
                       : scale.mode === 'practice'
                         ? 'border-mango bg-mango-wash'
-                        : 'border-cobalt bg-cobalt-wash'
+                        : 'border-pino bg-pino-wash'
                   }`}
                 />
                 <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg font-bold text-ink-muted">

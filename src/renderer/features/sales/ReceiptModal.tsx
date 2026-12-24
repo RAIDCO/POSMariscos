@@ -14,7 +14,7 @@ export interface Receipt {
 
 export function TicketPreview({ text }: { text: string }): React.JSX.Element {
   return (
-    <pre className="mx-auto max-h-80 w-fit max-w-full overflow-auto border-x border-line bg-white px-5 py-4 font-mono text-[13px] leading-snug text-ink shadow-[0_2px_10px_rgba(16,36,58,0.08)]">
+    <pre className="mx-auto max-h-80 w-fit max-w-full overflow-auto border-x border-line bg-white px-5 py-4 font-mono text-[13px] leading-snug text-ink shadow-[0_2px_10px_rgba(6,42,56,0.08)]">
       {text}
     </pre>
   );
@@ -36,8 +36,8 @@ export function ReceiptModal({
     <Modal
       title={
         <span className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-limon text-white">
-            <Check className="h-5 w-5" strokeWidth={3} />
+          <span className="pop grid h-8 w-8 place-items-center rounded-full bg-limon text-white">
+            <Check className="check-draw h-5 w-5" strokeWidth={3} />
           </span>
           Venta {sale.folio} cobrada
         </span>

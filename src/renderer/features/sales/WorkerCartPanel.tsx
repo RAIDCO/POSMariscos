@@ -97,7 +97,7 @@ export function WorkerCartPanel(props: WorkerCartPanelProps): React.JSX.Element 
           </div>
 
           {cart.priceList === 'wholesale' && (
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-mango-wash py-1.5 pr-2 pl-4 text-sm font-bold text-mango">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-azul-wash py-1.5 pr-2 pl-4 text-sm font-bold text-azul">
               Precios de mayoreo
               <Button size="sm" onClick={() => props.onTogglePriceList('retail')}>
                 Volver a menudeo

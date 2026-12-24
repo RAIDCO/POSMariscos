@@ -1,7 +1,7 @@
 import React from 'react';
 import type { HardwareDevice } from '../hardware/hardware-settings';
 
-const SEA = '#bcd0f2';
+const SEA = '#a9d3e0';
 const SUN = '#f5ca5c';
 const GLAZE = '#ffffff';
 const CORAL = '#f4a48f';
@@ -64,7 +64,7 @@ export function DeviceArt({
   return (
     <svg
       viewBox="0 0 64 64"
-      className={`shrink-0 text-cobalt ${className}`}
+      className={`shrink-0 text-pino ${className}`}
       fill="none"
       stroke="currentColor"
       strokeWidth="2.2"

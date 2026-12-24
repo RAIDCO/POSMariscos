@@ -37,7 +37,7 @@ El instalador lleva dentro la dirección de la nube y la llave pública del `.en
   - Cancelar o corregir una venta cerrada
   - Cambiar el precio unitario de una línea en el carrito
   - Ajustes de inventario de conteo físico (`count_fix`) o mermas mayores a 5 kg
-  - Cambiar el precio de un producto o quitarlo
+  - Cambiar un precio que ya estaba puesto, o quitar un producto (el primer precio no pide PIN)
   - Conectar la nube y borrar los datos de ejemplo
   - Ver el reporte de costos, merma y utilidad real
   - Ajustar manualmente el saldo de Fiado de un cliente
@@ -64,7 +64,14 @@ Todo está en **Ajustes, Equipo**. Usa la ventana de escritorio (`npm.cmd run el
 
 Sin equipo se puede practicar con **Practicar sin báscula** y con las lecturas simuladas.
 
-## 5. Nube (Supabase)
+## 5. Productos, precios y fotos
+- **Sin precio o sin contar:** toca el producto en *Vender* o en *Inventario* y escribe lo que falta. Se pregunta una sola vez y no pide PIN.
+- **Poner muchos precios juntos:** *Inventario, Precios del día, Sin precio*. Se guardan todos con el PIN.
+- **Foto:** *Inventario*, toca el producto, *Editar*, y luego *Tomar foto*, *Subir foto* o *Elegir dibujo*. *Dejar en blanco* quita la imagen.
+- **La cámara no prende:** en Windows abre *Configuración, Privacidad y seguridad, Cámara* y permite las aplicaciones de escritorio. Cierra otros programas que la estén usando.
+- Las fotos se guardan en la computadora y en sus respaldos, no en la nube.
+
+## 6. Nube (Supabase)
 1. Copia `.env.example` como `.env` y llena las tres variables. Ese archivo no se sube a git.
    - `SUPABASE_DB_URL`: solo para los comandos `cloud:*`. La aplicación nunca la lee.
    - `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`: la aplicación las toma del `.env`, y el instalador las lleva dentro.

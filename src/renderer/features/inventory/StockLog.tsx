@@ -95,7 +95,10 @@ function Movement({ movement: m }: { movement: StockMovementDto }): React.JSX.El
       <span className="w-20 shrink-0 text-[13px] whitespace-nowrap text-ink-muted tabular-nums">
         {formatTime(m.at)}
       </span>
-      <ProductPicture product={{ name: m.productName, icon: m.productIcon }} size="sm" />
+      <ProductPicture
+        product={{ id: m.productId, icon: m.productIcon, photoAt: m.productPhotoAt }}
+        size="sm"
+      />
       <div className="min-w-0 flex-1">
         <div className="font-bold text-ink">{m.productName}</div>
         <div className="text-[13px] text-ink-muted">

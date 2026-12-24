@@ -1,52 +1,257 @@
-/** Pictures a product can have. The drawings live in renderer/components/art/ProductArt.tsx. */
-export const PRODUCT_ICONS = [
-  { id: 'shrimp', label: 'Camarón' },
-  { id: 'fish', label: 'Pescado' },
-  { id: 'fillet', label: 'Filete' },
-  { id: 'octopus', label: 'Pulpo' },
-  { id: 'squid', label: 'Calamar' },
-  { id: 'crab', label: 'Jaiba o cangrejo' },
-  { id: 'surimi', label: 'Surimi' },
-  { id: 'oyster', label: 'Ostión' },
-  { id: 'clam', label: 'Almeja o callo' },
-  { id: 'ceviche', label: 'Ceviche' },
-  { id: 'cocktail', label: 'Coctel' },
-  { id: 'sauce', label: 'Salsa' },
-  { id: 'tostadas', label: 'Tostadas' },
-  { id: 'lime', label: 'Limón' },
-  { id: 'drink', label: 'Bebida' },
-  { id: 'frozen', label: 'Congelado' },
-  { id: 'box', label: 'Otro' },
+/** Pictures a product can have, by shelf. The drawings live in renderer/components/art. */
+export const ICON_GROUPS = [
+  {
+    label: 'Mariscos y pescados',
+    icons: [
+      { id: 'shrimp', label: 'Camarón' },
+      { id: 'shrimp-cooked', label: 'Camarón cocido' },
+      { id: 'shrimp-peeled', label: 'Camarón limpio' },
+      { id: 'shrimp-dried', label: 'Camarón seco' },
+      { id: 'lobster', label: 'Langosta' },
+      { id: 'crab', label: 'Jaiba o cangrejo' },
+      { id: 'crab-meat', label: 'Pulpa de jaiba' },
+      { id: 'fish', label: 'Pescado' },
+      { id: 'red-fish', label: 'Huachinango' },
+      { id: 'mojarra', label: 'Mojarra' },
+      { id: 'catfish', label: 'Bagre' },
+      { id: 'shark', label: 'Cazón' },
+      { id: 'marlin', label: 'Marlín' },
+      { id: 'fillet', label: 'Filete' },
+      { id: 'salmon', label: 'Salmón' },
+      { id: 'tuna', label: 'Atún' },
+      { id: 'steak', label: 'Chuleta de pescado' },
+      { id: 'octopus', label: 'Pulpo' },
+      { id: 'squid', label: 'Calamar' },
+      { id: 'squid-rings', label: 'Aros de calamar' },
+      { id: 'oyster', label: 'Ostión' },
+      { id: 'sack', label: 'Arpilla' },
+      { id: 'clam', label: 'Almeja' },
+      { id: 'mussel', label: 'Mejillón' },
+      { id: 'scallop', label: 'Callo' },
+      { id: 'snail', label: 'Caracol' },
+      { id: 'surimi', label: 'Surimi' },
+      { id: 'seafood-mix', label: 'Mariscada' },
+    ],
+  },
+  {
+    label: 'Preparados y congelados',
+    icons: [
+      { id: 'ceviche', label: 'Ceviche' },
+      { id: 'cocktail', label: 'Coctel' },
+      { id: 'soup', label: 'Caldo' },
+      { id: 'breaded-shrimp', label: 'Camarón empanizado' },
+      { id: 'breaded-fish', label: 'Filete empanizado' },
+      { id: 'nuggets', label: 'Nuggets' },
+      { id: 'boneless', label: 'Boneless' },
+      { id: 'popcorn-chicken', label: 'Palomitas de pollo' },
+      { id: 'drumstick', label: 'Pollo' },
+      { id: 'chicken-cubes', label: 'Cubos de pechuga' },
+      { id: 'tenders', label: 'Tenders' },
+      { id: 'burger', label: 'Hamburguesa' },
+      { id: 'cheese-sticks', label: 'Dedos de queso' },
+      { id: 'onion-rings', label: 'Aros de cebolla' },
+      { id: 'fries', label: 'Papas' },
+      { id: 'potato-wedge', label: 'Papa gajo' },
+      { id: 'waffle-fries', label: 'Papa rejilla' },
+      { id: 'frozen', label: 'Congelado' },
+      { id: 'ice', label: 'Hielo' },
+    ],
+  },
+  {
+    label: 'Salsas y aderezos',
+    icons: [
+      { id: 'sauce', label: 'Salsa con pescado' },
+      { id: 'sauce-red', label: 'Salsa roja' },
+      { id: 'sauce-green', label: 'Salsa verde' },
+      { id: 'sauce-orange', label: 'Salsa naranja' },
+      { id: 'sauce-black', label: 'Salsa negra' },
+      { id: 'sauce-big', label: 'Salsa grande' },
+      { id: 'sauce-tiny', label: 'Salsa chica' },
+      { id: 'sriracha', label: 'Sriracha' },
+      { id: 'squeeze-red', label: 'Apretable roja' },
+      { id: 'squeeze-brown', label: 'Apretable BBQ' },
+      { id: 'jar-chili', label: 'Salsa macha' },
+      { id: 'soy', label: 'Soya' },
+      { id: 'sauce-asian', label: 'Salsa asiática' },
+      { id: 'vinegar', label: 'Vinagre' },
+      { id: 'oil', label: 'Aceite' },
+      { id: 'mayo', label: 'Mayonesa' },
+      { id: 'mustard', label: 'Mostaza' },
+      { id: 'ketchup', label: 'Catsup' },
+      { id: 'dressing', label: 'Aderezo' },
+      { id: 'jar-tomato', label: 'Salsa de tomate' },
+      { id: 'jar-cream', label: 'Salsa blanca' },
+      { id: 'can', label: 'Lata' },
+      { id: 'can-chipotle', label: 'Chipotles' },
+    ],
+  },
+  {
+    label: 'Especias y verdura',
+    icons: [
+      { id: 'shaker', label: 'Condimento' },
+      { id: 'shaker-red', label: 'Paprika' },
+      { id: 'grinder', label: 'Molinillo' },
+      { id: 'salt', label: 'Sal' },
+      { id: 'pepper', label: 'Pimienta' },
+      { id: 'lemon-pepper', label: 'Pimienta limón' },
+      { id: 'garlic', label: 'Ajo' },
+      { id: 'onion', label: 'Cebolla' },
+      { id: 'herbs', label: 'Hierbas' },
+      { id: 'clove', label: 'Clavo' },
+      { id: 'chili', label: 'Chile seco' },
+      { id: 'habanero', label: 'Habanero' },
+      { id: 'bouillon', label: 'Caldo en cubos' },
+      { id: 'lime', label: 'Limón' },
+      { id: 'avocado', label: 'Aguacate' },
+      { id: 'tomato', label: 'Jitomate' },
+      { id: 'cucumber', label: 'Pepino' },
+    ],
+  },
+  {
+    label: 'Bebidas, asiático y otros',
+    icons: [
+      { id: 'drink', label: 'Bebida' },
+      { id: 'soda-can', label: 'Lata de refresco' },
+      { id: 'juice', label: 'Jugo o clamato' },
+      { id: 'water', label: 'Agua' },
+      { id: 'beer', label: 'Cerveza' },
+      { id: 'tostadas', label: 'Tostadas' },
+      { id: 'tostadas-bag', label: 'Bolsa de tostadas' },
+      { id: 'crackers', label: 'Galletas saladas' },
+      { id: 'ramen-pack', label: 'Ramen en bolsa' },
+      { id: 'ramen-cup', label: 'Ramen en vaso' },
+      { id: 'ramen-bowl', label: 'Tazón de ramen' },
+      { id: 'rice-noodles', label: 'Fideos de arroz' },
+      { id: 'fortune-cookie', label: 'Galleta de la suerte' },
+      { id: 'chopsticks', label: 'Palillos' },
+      { id: 'sushi', label: 'Sushi' },
+      { id: 'bag', label: 'Bolsa' },
+      { id: 'box', label: 'Caja' },
+    ],
+  },
 ] as const;
 
-export type ProductIconId = (typeof PRODUCT_ICONS)[number]['id'];
+type Group = (typeof ICON_GROUPS)[number];
+export type ProductIconId = Group['icons'][number]['id'];
+export interface ProductIcon {
+  id: ProductIconId;
+  label: string;
+}
+
+export const PRODUCT_ICONS: readonly ProductIcon[] = ICON_GROUPS.flatMap<ProductIcon>(
+  (group) => group.icons,
+);
 
 const known = new Set<string>(PRODUCT_ICONS.map((i) => i.id));
+
+/** The saved picture, or null when there is none or this version no longer has it. */
+export function knownIcon(icon: string | null | undefined): ProductIconId | null {
+  return icon && known.has(icon) ? (icon as ProductIconId) : null;
+}
 
 /**
  * Order matters: what a product is comes before what it is made of, so "Ceviche de pescado" is a
  * ceviche, "Salsa para camarón" a sauce and "Surimi cangrejo" surimi.
  */
 const RULES: [RegExp, ProductIconId][] = [
-  [/tostada|totopo|galleta|saladita/, 'tostadas'],
-  [/salsa|huichol|valentina|catsup|ketchup|mayonesa|aderezo|chamoy|maggi|soya/, 'sauce'],
-  [/refresco|coca|agua |agua$|cerveza|clamato|jugo|bebida/, 'drink'],
+  [/bolsa de tostada|tostadas? .*(\d+ g|bolsa)/, 'tostadas-bag'],
+  [/tostada|totopo/, 'tostadas'],
+  [/galletas? de la suerte/, 'fortune-cookie'],
+  [/galleta|saladita/, 'crackers'],
+  [/ramen.*(vaso|chico)|maruchan/, 'ramen-cup'],
+  [/ramen.*tazon/, 'ramen-bowl'],
+  [/ramen|buldak/, 'ramen-pack'],
+  [/fideo|vermicelli/, 'rice-noodles'],
+  [/palillo/, 'chopsticks'],
+  [/sushi|nori/, 'sushi'],
+  [/mayonesa|mayonnaise|kewpie/, 'mayo'],
+  [/mostaza/, 'mustard'],
+  [/catsup|ketchup/, 'ketchup'],
+  [/aderezo|ranch|cesar|mil islas/, 'dressing'],
+  [/alfredo/, 'jar-cream'],
+  [/salsa de tomate|prego/, 'jar-tomato'],
+  [/chipotle/, 'can-chipotle'],
+  [/sriracha/, 'sriracha'],
+  [/bbq|barbecue/, 'squeeze-brown'],
+  [/macha|chimichurri/, 'jar-chili'],
+  [/soya|ponzu/, 'soy'],
+  [/asiatica|teriyaki|unagi|anguila|ostion.*salsa|salsa de ostion/, 'sauce-asian'],
+  [/vinagre/, 'vinegar'],
+  [/aceite/, 'oil'],
+  [/salsa.*(negra|inglesa)|jugo maggi|maggi/, 'sauce-black'],
+  [/salsa.*verde/, 'sauce-green'],
+  [/salsa.*(habaner|mango|naranja)/, 'sauce-orange'],
+  [/salsa.*(\b1 l\b|litro)/, 'sauce-big'],
+  [/salsa|huichol|valentina|chamoy|tabasco/, 'sauce-red'],
+  [/clamato|jugo|v8/, 'juice'],
+  [/cerveza/, 'beer'],
+  [/agua natural|agua mineral|agua de|garrafon/, 'water'],
+  [/refresco|coca|soda|okf/, 'soda-can'],
+  [/bebida/, 'soda-can'],
+  [/pimienta.*limon|lemon pepper|limon.*pimienta/, 'lemon-pepper'],
+  [/sal con|\bsal\b/, 'salt'],
+  [/ajo\b/, 'garlic'],
+  [/pimienta/, 'pepper'],
+  [/hierba|oregano|laurel|cilantro|perejil/, 'herbs'],
+  [/clavo/, 'clove'],
+  [/caldo de|consome|knorr/, 'bouillon'],
+  [/paprika|cajun/, 'shaker-red'],
+  [/condimento|especias?\b|sazonador/, 'shaker'],
+  [/habanero/, 'habanero'],
+  [/chile/, 'chili'],
   [/coctel|campechana|vuelve a la vida/, 'cocktail'],
   [/ceviche|aguachile|preparado|ensalada/, 'ceviche'],
+  [/caldo|sopa/, 'soup'],
+  [/mariscada/, 'seafood-mix'],
   [/surimi|kanikama/, 'surimi'],
-  [/filete|tilapia|basa|lomo|medallon|salmon/, 'fillet'],
-  [/camaron|langostino|pacotilla|langosta/, 'shrimp'],
+  [/camaron.*empaniza/, 'breaded-shrimp'],
+  [/(filete|pescado).*empaniza/, 'breaded-fish'],
+  [/hamburguesa/, 'burger'],
+  [/nugget/, 'nuggets'],
+  [/boneless/, 'boneless'],
+  [/palomita/, 'popcorn-chicken'],
+  [/tender/, 'tenders'],
+  [/cubo.*(pechuga|pollo)/, 'chicken-cubes'],
+  [/pollo|pechuga/, 'drumstick'],
+  [/dedos? de queso/, 'cheese-sticks'],
+  [/aros? de cebolla/, 'onion-rings'],
+  [/papa.*gajo/, 'potato-wedge'],
+  [/papa.*rejilla/, 'waffle-fries'],
+  [/papa/, 'fries'],
+  [/arpilla|costal/, 'sack'],
+  [/salmon/, 'salmon'],
+  [/chuleta/, 'steak'],
+  [/filete|tilapia|basa|lomo|medallon/, 'fillet'],
+  [/camaron seco/, 'shrimp-dried'],
+  [/camaron (cocido|pacotilla)|pacotilla/, 'shrimp-cooked'],
+  [/camaron (limpio|pelado)/, 'shrimp-peeled'],
+  [/langosta|langostino/, 'lobster'],
+  [/camaron/, 'shrimp'],
   [/pulpo/, 'octopus'],
+  [/aros? de calamar/, 'squid-rings'],
   [/calamar/, 'squid'],
-  [/jaiba|cangrejo|pulpa/, 'crab'],
+  [/pulpa/, 'crab-meat'],
+  [/jaib|cangrejo/, 'crab'],
+  [/callo/, 'scallop'],
+  [/mejillon/, 'mussel'],
+  [/caracol|abulon/, 'snail'],
   [/ostion|ostra/, 'oyster'],
-  [/almeja|callo|mejillon|concha|caracol|abulon/, 'clam'],
-  [/limon|lima|verdura|pepino|cebolla/, 'lime'],
-  [
-    /pescado|mojarra|huachinango|robalo|sierra|atun|marlin|bagre|lisa|trucha|dorado|curvina/,
-    'fish',
-  ],
-  [/congelad|hielo|paleta/, 'frozen'],
+  [/almeja|concha/, 'clam'],
+  [/atun/, 'tuna'],
+  [/marlin|pez espada/, 'marlin'],
+  [/cazon|tiburon/, 'shark'],
+  [/bagre/, 'catfish'],
+  [/huachinango|pargo/, 'red-fish'],
+  [/mojarra/, 'mojarra'],
+  [/marisco/, 'shrimp'],
+  [/pescado|robalo|sierra|lisa|trucha|dorado|curvina/, 'fish'],
+  [/aguacate/, 'avocado'],
+  [/tomate|jitomate/, 'tomato'],
+  [/pepino/, 'cucumber'],
+  [/cebolla/, 'onion'],
+  [/limon|lima\b/, 'lime'],
+  [/congelad|paleta/, 'frozen'],
+  [/hielo/, 'ice'],
 ];
 
 const plain = (text: string) =>
@@ -55,16 +260,11 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/** The saved picture, or the best guess from the name and then the category. */
-export function resolveProductIcon(product: {
-  icon?: string | null | undefined;
-  name: string;
-  categoryName?: string | null | undefined;
-}): ProductIconId {
-  if (product.icon && known.has(product.icon)) return product.icon as ProductIconId;
-  for (const text of [product.name, product.categoryName ?? '']) {
-    const match = RULES.find(([pattern]) => pattern.test(plain(text)));
+/** A picture to suggest from the name, or from the category. Nobody has to accept it. */
+export function suggestIcon(name: string, categoryName?: string | null): ProductIconId | null {
+  for (const text of [name, categoryName ?? '']) {
+    const match = text && RULES.find(([pattern]) => pattern.test(plain(text)));
     if (match) return match[1];
   }
-  return 'box';
+  return null;
 }

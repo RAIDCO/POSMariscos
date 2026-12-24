@@ -24,6 +24,7 @@ import type {
   FiadoLedgerEntryDto,
   HealthStatusDto,
   OrderDto,
+  PrepareProductInput,
   ProductDto,
   ProfitReportDto,
   ReceivePurchaseInput,
@@ -222,6 +223,8 @@ export interface StoreRepositoryPort {
   archiveFridge(fridgeId: string, nowIso: string): void;
   setProductFridge(productId: string, fridgeId: string | null, nowIso: string): void;
   archiveProduct(productId: string, nowIso: string): void;
+  getProductPhotos(productIds: readonly string[]): Record<string, string>;
+  prepareProduct(input: PrepareProductInput, nowIso: string): void;
   renameWorker(workerId: string, name: string, nowIso: string): void;
   archiveWorker(workerId: string, nowIso: string): void;
   getBusinessProfile(): BusinessProfileDto;

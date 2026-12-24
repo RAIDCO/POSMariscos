@@ -5,7 +5,10 @@ import type {
   FridgeDto,
   StockMovementDto,
 } from '../../application/store-types';
+import type { PrepareProductInput } from '../../application/types';
 import type { DbContext } from './repos/outbox-audit-helper';
+import { prepareProduct } from './repos/prepare-product-repo';
+import { getProductPhotos } from './repos/product-photos-repo';
 import * as storeRepo from './repos/store-setup-repo';
 
 export class SqliteStoreRepository implements StoreRepositoryPort {
@@ -25,6 +28,12 @@ export class SqliteStoreRepository implements StoreRepositoryPort {
   }
   archiveProduct(productId: string, nowIso: string): void {
     storeRepo.archiveProduct(this.ctx, productId, nowIso);
+  }
+  getProductPhotos(productIds: readonly string[]): Record<string, string> {
+    return getProductPhotos(this.ctx, productIds);
+  }
+  prepareProduct(input: PrepareProductInput, nowIso: string): void {
+    prepareProduct(this.ctx, input, nowIso);
   }
   renameWorker(workerId: string, name: string, nowIso: string): void {
     storeRepo.renameWorker(this.ctx, workerId, name, nowIso);

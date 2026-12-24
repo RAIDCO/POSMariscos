@@ -94,3 +94,14 @@
   3. Lleva la dirección y la llave **pública** de la nube. El script no acepta una llave que no sea `sb_publishable_`.
   4. Se apagan los modos de Electron que dejarían usar el programa como Node o cambiarle el código.
   5. No está firmado: un certificado cuesta dinero y es una sola computadora. No se actualiza solo.
+
+## 2026-12-23 — ADR-17: Verde mar con azul, lista real de productos y fotos
+- **Contexto:** De los diseños propuestos se eligió quedarse con el acomodo actual y cambiar solo los colores. La tienda ya tiene su lista de productos, casi la mitad sin precio.
+- **Decisión:**
+  1. **Colores:** menú verde oscuro `#06393D`, acción principal `#005859`, tinta `#0B2B3D`, azul `#1B5F8C` para mayoreo y refris. Reemplaza el cobalto de ADR-10; limón, mango y chile siguen significando lo mismo.
+  2. **Lista de la tienda:** `src/infrastructure/db/product-list.json` se carga una sola vez. Lo que se cambie o se quite en las pantallas no regresa.
+  3. **Sin precio y sin contar:** un producto puede guardarse sin precio. La primera vez que se vende (o desde Inventario) se pregunta el precio y cuánto hay, sin PIN, porque no se cambia nada que alguien haya decidido. Después el precio pide PIN. Nunca se cobra en $0 por descuido.
+  4. **Imagen:** foto (cámara o archivo), dibujo o en blanco. Si no se elige nada queda en blanco; el dibujo solo se sugiere.
+  5. **Las fotos viven en su propia tabla** (400 x 400, unos 20 KB) y no suben a la nube: cada cambio de un producto sube completo y la foto viajaría otra vez. Sí van en los respaldos de la computadora.
+  6. **Permisos:** la ventana puede usar la cámara, no el micrófono.
+  7. **Empezar de cero** quita solo los productos de ejemplo. Los de la tienda se quedan y se vuelven a contar.

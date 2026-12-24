@@ -89,7 +89,7 @@ export function ScaleCard(): React.JSX.Element {
               setPracticeKg(Number(e.target.value));
               scale.putPracticeWeight(Number(e.target.value));
             }}
-            className="mt-4 w-full accent-cobalt"
+            className="mt-4 w-full accent-pino"
           />
         </FieldGroup>
       )}

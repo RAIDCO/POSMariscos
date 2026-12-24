@@ -5,6 +5,7 @@ const ACTION_LABEL: Record<string, string> = {
   inventory_adjustment: 'Ajuste de inventario',
   adjust_fiado_balance: 'Ajuste de fiado',
   bulk_price_update: 'Precios del día',
+  first_price: 'Primer precio',
   product_price_change: 'Cambio de precio',
   archive_product: 'Producto quitado',
   view_profit_report: 'Abrió el reporte de ganancia',

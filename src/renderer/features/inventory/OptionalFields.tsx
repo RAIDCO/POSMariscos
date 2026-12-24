@@ -95,7 +95,7 @@ export function OptionalFields({
           type="checkbox"
           checked={draft.favorite}
           onChange={(e) => set({ favorite: e.target.checked })}
-          className="h-5 w-5 accent-cobalt"
+          className="h-5 w-5 accent-pino"
         />
         Mostrarlo en Favoritos, lo primero que se ve al vender
       </label>

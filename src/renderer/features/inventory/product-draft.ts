@@ -11,7 +11,7 @@ export interface DraftPresentation {
   barcode: string;
 }
 
-/** What is typed in the product form. Only name and retail price are required. */
+/** What is typed in the product form. Only the name is required. */
 export interface ProductDraft {
   name: string;
   baseUnit: BaseUnit;
@@ -19,6 +19,8 @@ export interface ProductDraft {
   wholesale: string;
   fridgeId: string | null;
   icon: string | null;
+  /** undefined leaves the saved photo alone; null takes it away. */
+  photo?: string | null | undefined;
   categoryId: string;
   barcode: string;
   minStock: string;
@@ -47,7 +49,7 @@ export function draftFromProduct(product: ProductDto | null, barcode: string): P
   return {
     name: product.name,
     baseUnit: product.baseUnit,
-    retail: pesos(product.retailPriceCents),
+    retail: product.retailPriceCents === 0 ? '' : pesos(product.retailPriceCents),
     wholesale:
       product.wholesalePriceCents === product.retailPriceCents
         ? ''
@@ -72,7 +74,8 @@ const money = (text: string) => parsePesosToCents(text.replace(/[$,\s]/g, ''));
 
 /** Throws the parser's error when an amount is not a number. */
 export function draftToInput(draft: ProductDraft, id: string | undefined): UpsertProductInput {
-  const retailPriceCents = money(draft.retail);
+  // Without a price it can still be saved: the price is asked the first time it is sold.
+  const retailPriceCents = draft.retail.trim() ? money(draft.retail) : 0;
   return {
     ...(id ? { id } : {}),
     name: draft.name.trim(),
@@ -81,6 +84,7 @@ export function draftToInput(draft: ProductDraft, id: string | undefined): Upser
     wholesalePriceCents: draft.wholesale.trim() ? money(draft.wholesale) : retailPriceCents,
     fridgeId: draft.fridgeId,
     icon: draft.icon,
+    ...(draft.photo !== undefined ? { photo: draft.photo } : {}),
     categoryId: draft.categoryId || null,
     barcode: draft.barcode.trim() || null,
     minStockMilli: draft.minStock.trim() ? parseQtyToMilli(draft.minStock) : 0,
@@ -96,9 +100,9 @@ export function draftToInput(draft: ProductDraft, id: string | undefined): Upser
   };
 }
 
-/** Changing the price of a product that already exists needs the manager. */
+/** Changing a price that was already set needs the manager. */
 export function changesPrice(draft: ProductDraft, product: ProductDto | null): boolean {
-  if (!product) return false;
+  if (!product || product.retailPriceCents === 0) return false;
   try {
     const input = draftToInput({ ...draft, presentations: [], minStock: '' }, product.id);
     return (

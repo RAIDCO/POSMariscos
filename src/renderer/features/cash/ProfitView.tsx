@@ -58,7 +58,7 @@ export function ProfitView({
         }}
         className="mx-auto mt-6 max-w-sm rounded-2xl border border-line bg-surface p-6 text-center"
       >
-        <LockKeyhole className="mx-auto h-8 w-8 text-cobalt" />
+        <LockKeyhole className="mx-auto h-8 w-8 text-pino" />
         <h2 className="mt-3 text-xl font-extrabold text-ink">Costos y ganancia</h2>
         <p className="mt-1 text-sm text-ink-muted">Solo para el encargado.</p>
         <PinInput
@@ -151,7 +151,7 @@ export function ProfitView({
                 <span className="truncate font-bold text-ink">{w.workerName}</span>
                 <span className="h-3 overflow-hidden rounded-full bg-sunk" aria-hidden="true">
                   <span
-                    className="block h-full rounded-full bg-cobalt"
+                    className="block h-full rounded-full bg-pino"
                     style={{ width: `${(w.totalCents / best) * 100}%` }}
                   />
                 </span>

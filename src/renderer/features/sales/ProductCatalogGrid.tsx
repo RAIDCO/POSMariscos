@@ -1,7 +1,7 @@
 import React from 'react';
 import { Search, Star, X } from 'lucide-react';
 import type { CartDto, CategoryDto, PresentationDto, ProductDto } from '../../../application/types';
-import { resolveProductIcon } from '../../../domain/product-icons';
+import { suggestIcon } from '../../../domain/product-icons';
 import { ProductArt } from '../../components/art/ProductArt';
 import { ScaleChip } from '../../components/hardware/ScaleReadout';
 import { Button, EmptyState } from '../../components/ui/controls';
@@ -85,7 +85,7 @@ export function ProductCatalogGrid(props: ProductCatalogGridProps): React.JSX.El
             <CategoryChip
               active={!searching && selectedCategoryId === FAVORITES}
               onClick={() => props.onSelectCategory(FAVORITES)}
-              picture={<Star className="h-5 w-5 fill-[#f5ca5c] text-cobalt" />}
+              picture={<Star className="h-5 w-5 fill-[#f5ca5c] text-pino" />}
             >
               Favoritos
             </CategoryChip>
@@ -101,9 +101,7 @@ export function ProductCatalogGrid(props: ProductCatalogGridProps): React.JSX.El
               key={cat.id}
               active={!searching && selectedCategoryId === cat.id}
               onClick={() => props.onSelectCategory(cat.id)}
-              picture={
-                <ProductArt icon={resolveProductIcon({ name: cat.name })} className="h-6 w-6" />
-              }
+              picture={<ProductArt icon={suggestIcon(cat.name) ?? 'box'} className="h-6 w-6" />}
             >
               {cat.name}
             </CategoryChip>
@@ -159,9 +157,9 @@ function CategoryChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold transition-colors ${
+      className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold press ${
         active
-          ? 'border-cobalt bg-surface text-cobalt'
+          ? 'border-pino bg-surface text-pino'
           : 'border-transparent bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
       }`}
     >

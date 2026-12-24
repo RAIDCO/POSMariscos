@@ -33,7 +33,7 @@ export function ProductPicker({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`flex w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-surface text-left transition-colors hover:border-cobalt ${
+        className={`flex w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-surface text-left transition-colors hover:border-pino ${
           compact ? 'p-1.5 pr-3' : 'p-2.5 pr-4'
         }`}
       >
@@ -53,7 +53,7 @@ export function ProductPicker({
             Elige un producto
           </span>
         )}
-        <span className="shrink-0 text-sm font-bold text-cobalt">
+        <span className="shrink-0 text-sm font-bold text-pino">
           {product ? 'Cambiar' : 'Elegir'}
         </span>
       </button>
@@ -81,9 +81,7 @@ export function ProductPicker({
                   type="button"
                   onClick={() => choose(p.id)}
                   className={`flex h-full w-full flex-col items-center gap-1.5 rounded-xl border p-3 text-center transition-colors ${
-                    p.id === value
-                      ? 'border-cobalt bg-cobalt-wash'
-                      : 'border-line hover:border-cobalt'
+                    p.id === value ? 'border-pino bg-pino-wash' : 'border-line hover:border-pino'
                   }`}
                 >
                   <ProductPicture product={p} />

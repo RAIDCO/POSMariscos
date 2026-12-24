@@ -3,9 +3,7 @@ import { ChevronDown, Plus } from 'lucide-react';
 import type { FridgeDto } from '../../../application/store-types';
 import type { CategoryDto, ProductDto } from '../../../application/types';
 import type { BaseUnit } from '../../../domain/format';
-import { resolveProductIcon } from '../../../domain/product-icons';
 import { posClient } from '../../api';
-import { ProductArt } from '../../components/art/ProductArt';
 import type { Notify } from '../../components/layout/navigation-types';
 import {
   Button,
@@ -17,8 +15,8 @@ import {
 } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { FridgeModal } from './FridgeModal';
-import { IconPicker } from './IconPicker';
 import { OptionalFields } from './OptionalFields';
+import { PictureField } from './PictureField';
 import { changesPrice, draftFromProduct, draftToInput, type ProductDraft } from './product-draft';
 
 export function ProductForm({
@@ -45,7 +43,7 @@ export function ProductForm({
 }): React.JSX.Element {
   const [draft, setDraft] = useState<ProductDraft>(() => draftFromProduct(product, scannedBarcode));
   const [showMore, setShowMore] = useState(product !== null || scannedBarcode !== '');
-  const [dialog, setDialog] = useState<'icon' | 'fridge' | null>(null);
+  const [addingFridge, setAddingFridge] = useState(false);
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [saving, setSaving] = useState(false);
@@ -72,7 +70,7 @@ export function ProductForm({
         ...draftToInput({ ...draft, categoryId }, product?.id),
         ...(needsPin ? { workerId, pin } : {}),
       });
-      onNotify(product ? `Cambios guardados en ${saved.name}` : `${saved.name} ya se puede vender`);
+      onNotify(product ? `Cambios guardados en ${saved.name}` : `Agregaste ${saved.name}`);
       await onSaved(saved.id);
     } catch (err) {
       onNotify(errorMessage(err), 'error');
@@ -89,32 +87,15 @@ export function ProductForm({
         {product ? `Editar ${product.name}` : 'Nuevo producto'}
       </h2>
 
-      <div className="mt-5 grid gap-6 sm:grid-cols-[150px_minmax(0,1fr)]">
-        <div>
-          <button
-            type="button"
-            onClick={() => setDialog('icon')}
-            aria-label="Cambiar el dibujo"
-            className="grid aspect-square w-full max-w-[150px] place-items-center rounded-2xl bg-hielo transition-colors hover:bg-cobalt-wash"
-          >
-            <ProductArt
-              icon={resolveProductIcon({
-                name: draft.name,
-                icon: draft.icon,
-                categoryName,
-              })}
-              className="h-[70%] w-[70%]"
-            />
-          </button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="mt-1 w-full max-w-[150px]"
-            onClick={() => setDialog('icon')}
-          >
-            Cambiar dibujo
-          </Button>
-        </div>
+      <div className="mt-5 grid gap-6 sm:grid-cols-[172px_minmax(0,1fr)]">
+        <PictureField
+          draft={draft}
+          set={set}
+          productId={product?.id}
+          photoAt={product?.photoAt ?? null}
+          categoryName={categoryName}
+          onNotify={onNotify}
+        />
 
         <div className="space-y-5">
           <Field label="Nombre">
@@ -142,15 +123,17 @@ export function ProductForm({
                 ]}
               />
             </FieldGroup>
-            <Field label={`Precio por ${unit}`}>
+            <Field
+              label={`Precio por ${unit}`}
+              hint={draft.retail.trim() ? undefined : 'Vacío: se pregunta al venderlo.'}
+            >
               <input
                 type="text"
                 inputMode="decimal"
-                required
                 value={draft.retail}
                 onChange={(e) => set({ retail: e.target.value })}
                 placeholder="200"
-                className="field-control numerals text-2xl font-bold text-cobalt"
+                className="field-control numerals text-2xl font-bold text-pino"
               />
             </Field>
           </div>
@@ -166,7 +149,7 @@ export function ProductForm({
                   {f.name}
                 </ChoiceChip>
               ))}
-              <Button variant="ghost" onClick={() => setDialog('fridge')}>
+              <Button variant="ghost" onClick={() => setAddingFridge(true)}>
                 <Plus className="h-4 w-4" />
                 Otro refri
               </Button>
@@ -210,29 +193,19 @@ export function ProductForm({
           type="submit"
           variant="primary"
           size="lg"
-          disabled={
-            saving || !draft.name.trim() || !draft.retail.trim() || (needsPin && !pin.trim())
-          }
+          disabled={saving || !draft.name.trim() || (needsPin && !pin.trim())}
         >
           {saving ? 'Guardando…' : product ? 'Guardar cambios' : 'Guardar producto'}
         </Button>
       </div>
 
-      {dialog === 'icon' && (
-        <IconPicker
-          name={draft.name}
-          value={draft.icon}
-          onChange={(icon) => set({ icon })}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'fridge' && (
+      {addingFridge && (
         <FridgeModal
           fridge={null}
           suggestedName={`Refri ${fridges.length + 1}`}
           productCount={0}
           onSaved={(f) => set({ fridgeId: f.id })}
-          onClose={() => setDialog(null)}
+          onClose={() => setAddingFridge(false)}
           onRefresh={onRefresh}
           onNotify={onNotify}
         />

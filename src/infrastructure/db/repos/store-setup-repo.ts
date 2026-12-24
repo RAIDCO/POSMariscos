@@ -6,6 +6,7 @@ import type {
   StockMovementKind,
 } from '../../../application/store-types';
 import type { BaseUnit } from '../../../domain/format';
+import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from '../sample-names';
 import type { DbContext } from './outbox-audit-helper';
 
 const DEFAULT_PROFILE: BusinessProfileDto = {
@@ -138,6 +139,7 @@ interface RawMovementRow {
   product_id: string;
   product_name: string;
   product_icon: string | null;
+  product_photo_at: string | null;
   base_unit: BaseUnit;
   qty_milli: number;
   remaining_milli: number | null;
@@ -156,7 +158,8 @@ interface RawMovementRow {
 export function listStockMovements(ctx: DbContext, limit: number): StockMovementDto[] {
   const rows = ctx.db
     .prepare(
-      `SELECT m.*, p.name AS product_name, p.icon AS product_icon, p.base_unit, f.name AS fridge_name
+      `SELECT m.*, p.name AS product_name, p.icon AS product_icon,
+              ph.updated_at AS product_photo_at, p.base_unit, f.name AS fridge_name
        FROM (
          SELECT b.id, 'purchase' AS kind, b.product_id, b.initial_qty_milli AS qty_milli,
                 b.remaining_qty_milli AS remaining_milli, b.received_at AS at,
@@ -178,6 +181,7 @@ export function listStockMovements(ctx: DbContext, limit: number): StockMovement
        ) m
        JOIN products p ON p.id = m.product_id
        LEFT JOIN fridges f ON f.id = p.fridge_id
+       LEFT JOIN product_photos ph ON ph.product_id = p.id
        ORDER BY m.at DESC, m.id DESC
        LIMIT ?`,
     )
@@ -189,6 +193,7 @@ export function listStockMovements(ctx: DbContext, limit: number): StockMovement
     productId: r.product_id,
     productName: r.product_name,
     productIcon: r.product_icon,
+    productPhotoAt: r.product_photo_at,
     baseUnit: r.base_unit,
     qtyMilli: r.qty_milli,
     remainingMilli: r.remaining_milli,
@@ -215,7 +220,9 @@ const STORE_TABLES = [
 ];
 
 /**
- * Leaves an empty store ready for real use. Workers, categories, fridges and settings stay.
+ * Leaves the store ready for real use: the sample products, every customer and everything sold
+ * while practicing go away. The shop's own products stay with their price and picture, and are
+ * counted again, because practice sales took from them. Workers, fridges and settings stay too.
  * Refuses to run once the sample data is gone, so it cannot be used twice by accident.
  */
 export function clearDemoData(ctx: DbContext): void {
@@ -224,9 +231,13 @@ export function clearDemoData(ctx: DbContext): void {
     for (const table of STORE_TABLES) ctx.db.prepare(`DELETE FROM ${table}`).run();
     ctx.db.prepare(`UPDATE carts SET customer_id = NULL, price_list = 'retail'`).run();
     ctx.db.prepare('UPDATE sales SET replaces_sale_id = NULL').run();
-    for (const table of ['sales', 'customers', 'presentations', 'products']) {
-      ctx.db.prepare(`DELETE FROM ${table}`).run();
-    }
+    for (const table of ['sales', 'customers']) ctx.db.prepare(`DELETE FROM ${table}`).run();
+    const removeSample = ctx.db.prepare('DELETE FROM products WHERE barcode = ? OR name = ?');
+    for (const sample of SAMPLE_PRODUCTS) removeSample.run(sample.barcode, sample.name);
+    const removeEmptyCategory = ctx.db.prepare(
+      'DELETE FROM categories WHERE name = ? AND id NOT IN (SELECT category_id FROM products WHERE category_id IS NOT NULL)',
+    );
+    for (const name of SAMPLE_CATEGORIES) removeEmptyCategory.run(name);
     ctx.db.prepare(`DELETE FROM settings WHERE key = 'demo_data'`).run();
   })();
 }

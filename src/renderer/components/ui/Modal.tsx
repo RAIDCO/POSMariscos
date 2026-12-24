@@ -29,12 +29,12 @@ export function Modal({
 
   // Outside the page's own markup, so a dialog can be opened from inside a form.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 sm:p-6">
+    <div className="veil-enter fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 sm:p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`max-h-[92vh] w-full overflow-y-auto ${maxWidthClass} rounded-2xl bg-surface text-ink shadow-[0_24px_60px_-12px_rgba(16,36,58,0.35)]`}
+        className={`dialog-enter max-h-[92vh] w-full overflow-y-auto ${maxWidthClass} rounded-2xl bg-surface text-ink shadow-[0_24px_60px_-12px_rgba(6,42,56,0.35)]`}
       >
         <div className="flex items-start justify-between gap-3 px-5 pt-5 sm:px-6">
           <div className="min-w-0">

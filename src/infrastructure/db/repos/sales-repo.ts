@@ -26,6 +26,12 @@ export function completeSaleTransaction(
       throw new Error('Cannot complete a sale with an empty cart');
     }
 
+    // A product loaded from the list may not have a price yet. Giving it away takes a special price.
+    const unpriced = cart.items.find(
+      (item) => item.effectiveUnitPriceCents === 0 && item.unitPriceOverrideCents === null,
+    );
+    if (unpriced) throw new Error(`Product has no price: ${unpriced.productName}`);
+
     const totalCents = cart.items.reduce((sum, item) => sum + item.lineTotalCents, 0);
     if (!paymentsCoverTotal(input.payments, totalCents)) {
       throw new RangeError(`Payments do not match sale total (${totalCents} cents)`);

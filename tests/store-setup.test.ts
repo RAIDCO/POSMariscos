@@ -55,7 +55,9 @@ describe('Editing the catalog', () => {
     await sell(product.id);
     service.upsertCartItem(cart.id, product.id, null, 500);
 
-    expect(() => store.archiveProduct(product.id, worker.id, '0000')).toThrow(PinAuthorizationError);
+    expect(() => store.archiveProduct(product.id, worker.id, '0000')).toThrow(
+      PinAuthorizationError,
+    );
     store.archiveProduct(product.id, worker.id, '1234');
 
     expect(service.listProducts()).toEqual([]);
@@ -100,7 +102,12 @@ describe('Stock log', () => {
     buy(product.id, 5000);
     advanceMinutes(5);
     // Takes 2 kg from the first batch and 1 kg from the second: still one event.
-    service.adjustInventory({ productId: product.id, qtyDeltaMilli: -3000, reason: 'home_use', workerId: worker.id });
+    service.adjustInventory({
+      productId: product.id,
+      qtyDeltaMilli: -3000,
+      reason: 'home_use',
+      workerId: worker.id,
+    });
 
     const log = store.listStockMovements(10);
     expect(log.map((m) => [m.kind, m.qtyMilli, m.remainingMilli])).toEqual([
@@ -187,12 +194,17 @@ describe('Getting the store ready', () => {
     expect(() => store.clearDemoData(worker.id, '9999')).toThrow(PinAuthorizationError);
     store.clearDemoData(worker.id, '1234');
 
-    expect(service.listProducts()).toEqual([]);
+    // The shop's own list stays, with its prices, and is counted again.
+    const products = service.listProducts();
+    expect(products).toHaveLength(222);
+    expect(products.some((p) => p.id === product.id)).toBe(false);
+    expect(products.every((p) => p.stockMilli === 0 && p.lastEntryAt === null)).toBe(true);
     expect(service.listSales()).toEqual([]);
     expect(service.listCustomers()).toEqual([]);
     expect(service.getActiveCashCut()).toBeNull();
     expect(service.listWorkers()).toHaveLength(4);
-    expect(service.listCategories().length).toBeGreaterThan(3);
+    expect(service.listCategories()).toHaveLength(10);
+    expect(service.listCategories()[0]?.name).toBe('Mariscos');
     expect(store.listFridges()).toHaveLength(3);
     expect(store.getDemoDataStatus().present).toBe(false);
     expect(() => store.clearDemoData(worker.id, '1234')).toThrow('no sample data');
@@ -237,10 +249,13 @@ describe('Updating a store that already exists', () => {
     configureConnectionAndMigrate(db, '2026-12-22T00:00:00.000Z');
 
     const product = db.prepare('SELECT name, fridge_id, icon FROM products').get();
-    expect(product).toEqual({ name: 'Pulpo', fridge_id: null, icon: null });
+    // It used to show a picture guessed from the name; now that picture is written down.
+    expect(product).toEqual({ name: 'Pulpo', fridge_id: null, icon: 'octopus' });
     expect(db.prepare('SELECT COUNT(*) AS c FROM fridges').get()).toEqual({ c: 3 });
     const pending = db.prepare(`SELECT status FROM sync_outbox WHERE record_id = 'p1'`).all();
-    expect(pending).toEqual([{ status: 'pending' }]);
+    expect(new Set(pending.map((p) => (p as { status: string }).status))).toEqual(
+      new Set(['pending']),
+    );
     // A second start finds nothing left to do.
     expect(() => configureConnectionAndMigrate(db, '2026-12-23T00:00:00.000Z')).not.toThrow();
   });

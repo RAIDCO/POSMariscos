@@ -6,29 +6,35 @@
 @source not '../../disenos';
 
 /*
- * "Azulejo y hielo" — tile & ice.
- * Cool tile-white canvas, deep sea ink, Talavera cobalt for the one primary action per screen,
- * limón for money coming in, mango for warnings, chile for danger.
+ * Deep sea green with blue. The menu and the main action are dark green, text is navy, and blue
+ * marks wholesale and fridges. Brighter green is money coming in, mango warns and chile stops.
  * Prices, totals and weights use a condensed signage face, like a painted market price board.
  */
 @theme {
-  --color-hielo: #eef2f5;
+  --color-hielo: #edf4f6;
   --color-surface: #ffffff;
-  --color-sunk: #e6ecf1;
-  --color-line: #d2dbe3;
-  --color-line-strong: #b4c1cd;
+  --color-sunk: #e0eaee;
+  --color-line: #cfdde3;
+  --color-line-strong: #a8c0ca;
 
-  --color-ink: #10243a;
-  --color-ink-muted: #4d6175;
-  --color-ink-faint: #5b6e82;
+  --color-ink: #0b2b3d;
+  --color-ink-muted: #436070;
+  --color-ink-faint: #55707f;
 
-  --color-cobalt: #1d47a1;
-  --color-cobalt-strong: #163a86;
-  --color-cobalt-wash: #e4ebf8;
+  --color-fondo: #06393d;
+  --color-fondo-active: #0f5a5c;
+  --color-fondo-text: #b5d2d4;
 
-  --color-limon: #3a7317;
-  --color-limon-strong: #2f5f12;
-  --color-limon-wash: #e7f1dc;
+  --color-pino: #005859;
+  --color-pino-strong: #003f42;
+  --color-pino-wash: #d9edea;
+
+  --color-azul: #1b5f8c;
+  --color-azul-wash: #dfecf5;
+
+  --color-limon: #14764f;
+  --color-limon-strong: #0e5c3d;
+  --color-limon-wash: #d9f0e4;
 
   --color-mango: #8f5300;
   --color-mango-wash: #fbefd6;
@@ -70,7 +76,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--color-cobalt) 55%, transparent);
+    outline: 3px solid color-mix(in srgb, var(--color-pino) 55%, transparent);
     outline-offset: 2px;
   }
 
@@ -81,7 +87,7 @@
   }
 
   ::selection {
-    background: var(--color-cobalt);
+    background: var(--color-pino);
     color: white;
   }
 }
@@ -110,7 +116,7 @@
   }
 
   [data-filled='true'] .glaze {
-    fill: #bcd0f2;
+    fill: #2f8785;
   }
 
   .tabular-nums {
@@ -136,12 +142,12 @@
 
   .field-control:focus {
     outline: none;
-    border-color: var(--color-cobalt);
-    box-shadow: 0 0 0 3px var(--color-cobalt-wash);
+    border-color: var(--color-pino);
+    box-shadow: 0 0 0 3px var(--color-pino-wash);
   }
 
   .field-control::placeholder {
-    color: #7a8c9d; /* lighter than text, so an example never looks typed in */
+    color: #7a92a0; /* lighter than text, so an example never looks typed in */
   }
 
   .kbd {
@@ -197,13 +203,63 @@
     white-space: nowrap;
   }
 
-  /* The one orchestrated moment: a new ticket line settles in. */
+  /*
+   * Movement answers something the person just did, is over in a blink and only touches opacity
+   * and transform, which the graphics card does without redrawing the screen.
+   */
   .line-enter {
     animation: line-enter 260ms ease-out;
   }
 
   .toast-enter {
     animation: toast-enter 180ms ease-out;
+  }
+
+  .screen-enter {
+    animation: fade-in 150ms ease-out;
+  }
+
+  .veil-enter {
+    animation: fade-in 120ms ease-out;
+  }
+
+  .dialog-enter {
+    animation: dialog-enter 170ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .pop {
+    animation: pop 240ms cubic-bezier(0.3, 1.6, 0.6, 1);
+  }
+
+  /* The check of a finished sale draws itself once. */
+  .check-draw path {
+    stroke-dasharray: 26;
+    animation: check-draw 320ms 120ms ease-out backwards;
+  }
+
+  /* Buttons give a little under the finger. */
+  .press {
+    transition:
+      transform 90ms ease-out,
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms;
+  }
+
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Long lists: what is out of sight is not drawn until it is scrolled to. */
+  .lazy-tile {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 154px;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
 
   @keyframes toast-enter {
@@ -213,9 +269,28 @@
     }
   }
 
+  @keyframes dialog-enter {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes check-draw {
+    from {
+      stroke-dashoffset: 26;
+    }
+  }
+
   @keyframes line-enter {
     from {
-      background-color: var(--color-cobalt-wash);
+      background-color: var(--color-pino-wash);
       transform: translateY(-3px);
     }
     to {

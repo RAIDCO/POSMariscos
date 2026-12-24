@@ -213,7 +213,7 @@ export function PrinterCards({
             type="checkbox"
             checked={config.openCashDrawer}
             onChange={(e) => void save({ openCashDrawer: e.target.checked })}
-            className="h-5 w-5 accent-cobalt"
+            className="h-5 w-5 accent-pino"
           />
           Abrirlo solo al cobrar en efectivo
         </label>

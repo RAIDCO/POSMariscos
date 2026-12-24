@@ -10,6 +10,7 @@ import { PosService } from '../application/pos-service';
 import { StoreService } from '../application/store-service';
 import { configureConnectionAndMigrate } from '../infrastructure/db/migrations';
 import { compactOutbox } from '../infrastructure/db/repos/cloud-sync-repo';
+import { loadProductListOnce } from '../infrastructure/db/repos/product-list-repo';
 import { seedMariscosDatabaseIfEmpty } from '../infrastructure/db/seed';
 import { SqlitePosRepository } from '../infrastructure/db/sqlite-repository';
 import { SqliteStoreRepository } from '../infrastructure/db/sqlite-store-repository';
@@ -66,6 +67,7 @@ export function createPosRuntime(
 
   const service = new PosService(repo, pinManager, printer, clock);
   seedMariscosDatabaseIfEmpty(db, repo, clock.nowMs());
+  loadProductListOnce(repo.ctx, clock.nowIso());
   compactOutbox(repo.ctx);
   const store = new StoreService(
     storeRepo,

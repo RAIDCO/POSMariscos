@@ -19,7 +19,7 @@ interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  navy: 'bg-cobalt-wash text-cobalt',
+  navy: 'bg-pino-wash text-pino',
   charcoal: 'bg-ink text-white',
   amber: 'bg-mango-wash text-mango',
   warning: 'bg-mango-wash text-mango',
@@ -30,12 +30,7 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   neutral: 'bg-sunk text-ink-muted',
 };
 
-export function Badge({
-  variant,
-  tone,
-  children,
-  className = '',
-}: BadgeProps): React.JSX.Element {
+export function Badge({ variant, tone, children, className = '' }: BadgeProps): React.JSX.Element {
   const effective = variant ?? tone ?? 'neutral';
   return (
     <span

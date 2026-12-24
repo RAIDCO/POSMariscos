@@ -49,7 +49,7 @@ export function ScaleChip(): React.JSX.Element {
       <LineArt
         name="scale"
         filled={connected}
-        className={`h-7 w-7 ${connected ? 'text-cobalt' : 'text-ink-faint'}`}
+        className={`h-7 w-7 ${connected ? 'text-pino' : 'text-ink-faint'}`}
       />
       {connected ? (
         <span>
@@ -99,7 +99,7 @@ export function ScaleCaptureBar({
             <button
               type="button"
               onClick={openHardwarePage}
-              className="font-bold text-cobalt underline"
+              className="font-bold text-pino underline"
             >
               conecta la báscula
             </button>

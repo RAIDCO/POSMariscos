@@ -10,6 +10,7 @@ import type { BaseUnit } from '../../../domain/format';
 import { assertInt, divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
 import { type DbContext, recordAudit } from './outbox-audit-helper';
 import { savePresentations } from './presentations-repo';
+import { saveProductPhoto } from './product-photos-repo';
 
 interface RawProductRow {
   id: string;
@@ -24,6 +25,7 @@ interface RawProductRow {
   fridge_id: string | null;
   fridge_name: string | null;
   icon: string | null;
+  photo_at: string | null;
   fast_key: number;
   active: number;
 }
@@ -56,7 +58,7 @@ export function createWorker(ctx: DbContext, name: string): WorkerDto {
 
 export function listCategories(ctx: DbContext): CategoryDto[] {
   return ctx.db
-    .prepare('SELECT id, name FROM categories ORDER BY name ASC')
+    .prepare('SELECT id, name FROM categories ORDER BY sort_order ASC, name ASC')
     .all() as CategoryDto[];
 }
 
@@ -69,16 +71,27 @@ export function createCategory(ctx: DbContext, name: string): CategoryDto {
   return { id, name: name.trim() };
 }
 
+function groupByProduct<T extends { product_id: string }>(rows: readonly T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.product_id);
+    if (group) group.push(row);
+    else groups.set(row.product_id, [row]);
+  }
+  return groups;
+}
+
 export function listProducts(ctx: DbContext): ProductDto[] {
   const rows = ctx.db
     .prepare(
       `SELECT p.id, p.name, p.barcode, p.category_id, c.name AS category_name,
               p.base_unit, p.retail_price_cents, p.wholesale_price_cents,
               p.min_stock_milli, p.fast_key, p.active,
-              p.fridge_id, f.name AS fridge_name, p.icon
+              p.fridge_id, f.name AS fridge_name, p.icon, ph.updated_at AS photo_at
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        LEFT JOIN fridges f ON f.id = p.fridge_id
+       LEFT JOIN product_photos ph ON ph.product_id = p.id
        WHERE p.active = 1
        ORDER BY p.fast_key DESC, p.name ASC`,
     )
@@ -109,18 +122,19 @@ export function listProducts(ctx: DbContext): ProductDto[] {
     cost_total_cents: number;
   }[];
 
-  return rows.map((p) => {
-    const prodPres: PresentationDto[] = presentations
-      .filter((pr) => pr.product_id === p.id)
-      .map((pr) => ({
-        id: pr.id,
-        productId: pr.product_id,
-        name: pr.name,
-        qtyMilli: pr.qty_milli,
-        barcode: pr.barcode,
-      }));
+  const presentationsOf = groupByProduct(presentations);
+  const batchesOf = groupByProduct(batches);
 
-    const allProdBatches = batches.filter((b) => b.product_id === p.id);
+  return rows.map((p) => {
+    const prodPres: PresentationDto[] = (presentationsOf.get(p.id) ?? []).map((pr) => ({
+      id: pr.id,
+      productId: pr.product_id,
+      name: pr.name,
+      qtyMilli: pr.qty_milli,
+      barcode: pr.barcode,
+    }));
+
+    const allProdBatches = batchesOf.get(p.id) ?? [];
     const activeBatches = allProdBatches.filter((b) => b.remaining_qty_milli > 0);
     const stockMilli = activeBatches.reduce((sum, b) => sum + b.remaining_qty_milli, 0);
     const latestBatch = allProdBatches[allProdBatches.length - 1];
@@ -143,8 +157,10 @@ export function listProducts(ctx: DbContext): ProductDto[] {
       fridgeId: p.fridge_id,
       fridgeName: p.fridge_name,
       icon: p.icon,
+      photoAt: p.photo_at,
       stockMilli,
-      isLowStockAlert: stockMilli <= p.min_stock_milli,
+      // Nobody has counted it yet, so there is nothing to say about it running out.
+      isLowStockAlert: latestBatch !== undefined && stockMilli <= p.min_stock_milli,
       lastEntryAt: latestBatch ? latestBatch.received_at : null,
       latestCostPerUnitCents,
       presentations: prodPres,
@@ -201,6 +217,7 @@ export function upsertProduct(
     if (input.icon !== undefined) {
       ctx.db.prepare('UPDATE products SET icon = ? WHERE id = ?').run(input.icon, productId);
     }
+    if (input.photo !== undefined) saveProductPhoto(ctx, productId, input.photo, nowIso);
     if (input.presentations) savePresentations(ctx, productId, input.presentations, nowIso);
   });
   run();

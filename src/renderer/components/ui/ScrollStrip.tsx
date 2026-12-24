@@ -62,7 +62,7 @@ function Arrow({
       tabIndex={-1}
       aria-label={side === 'left' ? 'Ver lo anterior' : 'Ver más'}
       onClick={onClick}
-      className={`absolute inset-y-0 flex w-[44px] items-center justify-center text-cobalt ${className} ${side === 'left' ? 'left-0' : 'right-0'}`}
+      className={`absolute inset-y-0 flex w-[44px] items-center justify-center text-pino ${className} ${side === 'left' ? 'left-0' : 'right-0'}`}
     >
       <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong bg-surface">
         <Icon className="h-5 w-5" />

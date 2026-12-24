@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import type { ProductDto } from '../../../application/types';
-import { formatMxn, formatQty } from '../../../domain/format';
+import { formatMxn } from '../../../domain/format';
 import { searchProducts } from '../../components/products/product-search';
 import { ProductPicture } from '../../components/products/ProductPicture';
+import { needsPrice, stockText } from '../../components/products/readiness';
 import { Button, EmptyState, Panel, SegmentedControl } from '../../components/ui/controls';
 import { formatDate } from '../../format-time';
+
+type View = 'all' | 'low' | 'unpriced';
 
 export function CatalogTable({
   products,
@@ -16,9 +19,10 @@ export function CatalogTable({
   onNewProduct: () => void;
 }): React.JSX.Element {
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'all' | 'low'>('all');
+  const [view, setView] = useState<View>('all');
   const low = products.filter((p) => p.isLowStockAlert);
-  const shown = searchProducts(view === 'low' ? low : products, query);
+  const unpriced = products.filter(needsPrice);
+  const shown = searchProducts({ all: products, low, unpriced }[view], query);
 
   if (products.length === 0) {
     return (
@@ -46,13 +50,16 @@ export function CatalogTable({
           placeholder="Buscar por nombre, refri o código"
           className="field-control max-w-sm"
         />
-        <SegmentedControl<'all' | 'low'>
+        <SegmentedControl<View>
           label="Qué productos ver"
           value={view}
           onChange={setView}
           options={[
             { value: 'all', label: 'Todos' },
             { value: 'low', label: `Por surtir (${low.length})` },
+            ...(unpriced.length > 0 || view === 'unpriced'
+              ? [{ value: 'unpriced' as const, label: `Sin precio (${unpriced.length})` }]
+              : []),
           ]}
         />
       </div>
@@ -84,16 +91,14 @@ export function CatalogTable({
                   </button>
                 </td>
                 <td className="num font-bold">
-                  <span className={p.isLowStockAlert ? 'text-mango' : ''}>
-                    {p.stockMilli > 0 ? formatQty(p.stockMilli, p.baseUnit) : 'Se acabó'}
-                  </span>
+                  <span className={p.isLowStockAlert ? 'text-mango' : ''}>{stockText(p)}</span>
                 </td>
                 <td className="whitespace-nowrap text-ink-muted">{p.fridgeName ?? ''}</td>
-                <td className="num numerals text-xl font-bold text-cobalt">
-                  {formatMxn(p.retailPriceCents)}
+                <td className="num numerals text-xl font-bold text-pino">
+                  {needsPrice(p) ? '' : formatMxn(p.retailPriceCents)}
                 </td>
-                <td className="num numerals text-xl font-bold">
-                  {formatMxn(p.wholesalePriceCents)}
+                <td className="num numerals text-xl font-bold text-azul">
+                  {needsPrice(p) ? '' : formatMxn(p.wholesalePriceCents)}
                 </td>
                 <td className="whitespace-nowrap text-ink-muted">
                   {p.lastEntryAt ? formatDate(p.lastEntryAt) : ''}
@@ -104,7 +109,11 @@ export function CatalogTable({
         </table>
         {shown.length === 0 && (
           <p className="px-5 py-10 text-center text-sm text-ink-muted">
-            {query ? `Nada coincide con "${query}".` : 'No falta nada por surtir.'}
+            {query
+              ? `Nada coincide con "${query}".`
+              : view === 'low'
+                ? 'No falta nada por surtir.'
+                : 'Todos los productos ya tienen precio.'}
           </p>
         )}
       </Panel>

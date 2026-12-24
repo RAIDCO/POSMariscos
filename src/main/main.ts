@@ -6,7 +6,12 @@ import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import { startAutoSync } from './auto-sync';
 import { loadInstalledCloudEnv, loadPublicCloudEnv } from './dev-env';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
-import { applyDevPolicy, assertOwnWindow, lockNavigation } from './window-security';
+import {
+  allowScaleAndCamera,
+  applyDevPolicy,
+  assertOwnWindow,
+  lockNavigation,
+} from './window-security';
 
 let mainWindow: BrowserWindow | null = null;
 let pendingSerialCallback: ((portId: string) => void) | null = null;
@@ -66,7 +71,7 @@ function createWindow(): void {
     title: 'Mariscos',
     icon: path.join(appRoot, 'build/icon.png'),
     autoHideMenuBar: true,
-    backgroundColor: '#EEF2F5',
+    backgroundColor: '#06393D',
     webPreferences: {
       // Non-negotiable Electron security rules from SPEC.md
       contextIsolation: true,
@@ -92,12 +97,7 @@ void app.whenReady().then(async () => {
   if (!isOnlyInstance) return;
   applyDevPolicy(session.defaultSession);
 
-  // Allow Web Serial API for commercial RS-232/USB scales (Torrey PCR series)
-  const allowed = new Set<string>(['serial', 'clipboard-sanitized-write']);
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, done) =>
-    done(allowed.has(permission)),
-  );
+  allowScaleAndCamera(session.defaultSession);
   session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === 'serial');
   session.defaultSession.on('select-serial-port', (event, portList, _wc, callback) => {
     event.preventDefault();

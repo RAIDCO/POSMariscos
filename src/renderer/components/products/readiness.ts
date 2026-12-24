@@ -1,0 +1,22 @@
+import type { ProductDto } from '../../../application/types';
+import { formatQty } from '../../../domain/format';
+
+/** A product of the list that nobody has priced yet. */
+export const needsPrice = (p: Pick<ProductDto, 'retailPriceCents'>): boolean =>
+  p.retailPriceCents === 0;
+
+/** Nothing has ever come in, which is not the same as having sold it all. */
+export const needsCount = (p: Pick<ProductDto, 'lastEntryAt'>): boolean => p.lastEntryAt === null;
+
+export const isReadyToSell = (p: ProductDto): boolean => !needsPrice(p) && !needsCount(p);
+
+export function stockText(p: ProductDto): string {
+  if (p.stockMilli > 0) return formatQty(p.stockMilli, p.baseUnit);
+  return needsCount(p) ? 'Sin contar' : 'Se acabó';
+}
+
+/** The button that asks for whatever is missing. */
+export function prepareLabel(p: ProductDto): string {
+  if (!needsPrice(p)) return 'Decir cuánto hay';
+  return needsCount(p) ? 'Poner precio y cuánto hay' : 'Poner precio';
+}

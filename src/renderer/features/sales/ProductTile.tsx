@@ -3,6 +3,12 @@ import type { PresentationDto, ProductDto } from '../../../application/types';
 import { formatMxn, formatQty } from '../../../domain/format';
 import type { PriceList } from '../../../domain/pricing';
 import { ProductPicture } from '../../components/products/ProductPicture';
+import {
+  needsCount,
+  needsPrice,
+  prepareLabel,
+  stockText,
+} from '../../components/products/readiness';
 
 interface ProductTileProps {
   product: ProductDto;
@@ -25,7 +31,9 @@ export function ProductTile({
 }: ProductTileProps): React.JSX.Element {
   const isKg = product.baseUnit === 'kg';
   const price = priceList === 'wholesale' ? product.wholesalePriceCents : product.retailPriceCents;
-  const outOfStock = product.stockMilli <= 0;
+  const [unpriced, uncounted] = [needsPrice(product), needsCount(product)];
+  const pending = unpriced || uncounted;
+  const outOfStock = product.stockMilli <= 0 && !uncounted;
   const quick: {
     label: string;
     milli: number;
@@ -47,16 +55,16 @@ export function ProductTile({
 
   return (
     <article
-      className={`flex flex-col overflow-hidden rounded-2xl border bg-surface transition-colors ${
-        inCartMilli > 0 ? 'border-cobalt' : 'border-line hover:border-line-strong'
+      className={`lazy-tile flex flex-col overflow-hidden rounded-2xl border bg-surface transition-colors ${
+        inCartMilli > 0 ? 'border-pino' : 'border-line hover:border-line-strong'
       }`}
     >
       <button
         type="button"
         disabled={outOfStock}
         onClick={() => onOpen(product, null)}
-        title={isKg ? 'Pesar' : 'Elegir cantidad'}
-        className="relative flex flex-1 items-start gap-3 p-3 text-left transition-colors enabled:active:bg-cobalt-wash disabled:cursor-default"
+        title={pending ? 'Alistar para vender' : isKg ? 'Pesar' : 'Elegir cantidad'}
+        className="relative flex flex-1 items-start gap-3 p-3 text-left transition-colors enabled:active:bg-pino-wash disabled:cursor-default"
       >
         <ProductPicture
           product={product}
@@ -70,27 +78,38 @@ export function ProductTile({
             {product.name}
           </span>
           <span className="mt-auto pt-1 whitespace-nowrap">
-            <span
-              className={`numerals text-[34px] font-extrabold ${outOfStock ? 'text-ink-faint' : priceList === 'wholesale' ? 'text-mango' : 'text-cobalt'}`}
-            >
-              {formatMxn(price)}
-            </span>
-            <span className="ml-1 text-sm font-bold text-ink-muted">{isKg ? 'kg' : 'pza'}</span>
+            {unpriced ? (
+              <span className="text-base font-bold text-ink-muted">Sin precio</span>
+            ) : (
+              <>
+                <span
+                  className={`numerals text-[34px] font-extrabold ${outOfStock ? 'text-ink-faint' : priceList === 'wholesale' ? 'text-azul' : 'text-pino'}`}
+                >
+                  {formatMxn(price)}
+                </span>
+                <span className="ml-1 text-sm font-bold text-ink-muted">{isKg ? 'kg' : 'pza'}</span>
+              </>
+            )}
           </span>
           <span className="mt-1 truncate text-[13px] text-ink-muted">
-            {outOfStock ? 'Se acabó' : `Hay ${formatQty(product.stockMilli, product.baseUnit)}`}
+            {product.stockMilli > 0 ? `Hay ${stockText(product)}` : stockText(product)}
             {product.fridgeName && `, ${product.fridgeName}`}
           </span>
         </span>
         {inCartMilli > 0 && (
-          <span className="numerals absolute top-2 left-2 rounded-full bg-cobalt px-2 py-1 text-[15px] font-bold text-white">
+          <span
+            key={inCartMilli}
+            className="pop numerals absolute top-2 left-2 rounded-full bg-pino px-2 py-1 text-[15px] font-bold text-white"
+          >
             {formatQty(inCartMilli, product.baseUnit)}
           </span>
         )}
       </button>
 
       <div className="flex border-t border-line bg-hielo">
-        {outOfStock ? (
+        {pending ? (
+          <QuickButton onClick={() => onOpen(product, null)}>{prepareLabel(product)}</QuickButton>
+        ) : outOfStock ? (
           <QuickButton onClick={() => onRestock(product.id)}>Registrar compra</QuickButton>
         ) : (
           quick.map((q) => (
@@ -115,7 +134,7 @@ function QuickButton({
   return (
     <button
       type="button"
-      className="min-h-[48px] min-w-0 flex-1 border-l border-line px-1.5 text-[13px] leading-tight font-bold text-balance text-ink transition-colors first:border-l-0 hover:bg-cobalt-wash hover:text-cobalt active:bg-cobalt active:text-white"
+      className="min-h-[48px] min-w-0 flex-1 border-l border-line px-1.5 text-[13px] leading-tight font-bold text-balance text-ink transition-colors first:border-l-0 hover:bg-pino-wash hover:text-pino active:bg-pino active:text-white"
       {...rest}
     >
       {children}

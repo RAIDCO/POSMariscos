@@ -53,7 +53,7 @@ export function PresentationsEditor({
                   type="checkbox"
                   checked={pr.isVariable}
                   onChange={(e) => update(idx, { isVariable: e.target.checked })}
-                  className="h-4 w-4 accent-cobalt"
+                  className="h-4 w-4 accent-pino"
                 />
                 Se pesa cada vez
               </label>

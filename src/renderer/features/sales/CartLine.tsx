@@ -8,7 +8,7 @@ import { IconButton } from '../../components/ui/controls';
 
 /** What can be tapped to change it looks the same: the amount and the price. */
 const CHANGEABLE =
-  'min-h-[44px] rounded-lg border border-line bg-surface px-2.5 font-bold whitespace-nowrap tabular-nums transition-colors hover:border-cobalt hover:text-cobalt';
+  'min-h-[44px] rounded-lg border border-line bg-surface px-2.5 font-bold whitespace-nowrap tabular-nums transition-colors hover:border-pino hover:text-pino';
 
 export function CartLine({
   item,
@@ -35,7 +35,7 @@ export function CartLine({
         exceedsStock ? 'bg-chile-wash' : ''
       }`}
     >
-      <ProductPicture product={product ?? { name: item.productName, icon: null }} size="sm" />
+      <ProductPicture product={product ?? { icon: null }} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 text-[15px] leading-snug font-bold text-ink">

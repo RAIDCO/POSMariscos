@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { formatSaleTicketText } from '../../../application/ticket-format';
 import type { BusinessProfileDto } from '../../../application/store-types';
 import type {
@@ -6,6 +6,7 @@ import type {
   CartItemDto,
   CategoryDto,
   CustomerDto,
+  PresentationDto,
   ProductDto,
 } from '../../../application/types';
 import type { PaymentLine, PriceList } from '../../../domain/pricing';
@@ -14,21 +15,17 @@ import type { PrinterStatus } from '../../components/hardware/HardwareContext';
 import type { Notify } from '../../components/layout/navigation-types';
 import { searchProducts } from '../../components/products/product-search';
 import { errorMessage } from '../../error-messages';
-import { findByBarcode, resolveScanAction } from './barcode-lookup';
 import { CheckoutModal } from './CheckoutModal';
 import { MobileCartBar } from './MobileCartBar';
 import { PriceOverrideModal } from './PriceOverrideModal';
 import { EVERYTHING, FAVORITES, ProductCatalogGrid } from './ProductCatalogGrid';
 import { type Receipt, ReceiptModal } from './ReceiptModal';
 import { WeighModal, type WeighTarget } from './WeighModal';
+import { type ScanRequest, useBarcodeSale } from './useBarcodeSale';
 import { useCartActions } from './useCartActions';
+import { usePrepare } from './usePrepare';
 import { useSalesShortcuts } from './useSalesShortcuts';
 import { WorkerCartPanel } from './WorkerCartPanel';
-
-export interface ScanRequest {
-  barcode: string;
-  nonce: number;
-}
 
 interface SalesPageProps {
   carts: CartDto[];
@@ -77,40 +74,33 @@ export function SalesPage({
   const [overrideItem, setOverrideItem] = useState<CartItemDto | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const { run, setLine, removeLine, flashToken } = useCartActions(carts, activeCart, onRefresh, onNotify);
-
-  const modalOpen = Boolean(weighTarget || overrideItem || checkoutOpen || receipt);
-
-  /** One path for every barcode: the global USB scanner and Enter in the search box. */
-  const handleBarcode = useCallback(
-    async (code: string): Promise<boolean> => {
-      if (checkoutOpen || overrideItem) {
-        onNotify('Termina lo que tienes abierto y vuelve a pasar el producto.', 'error');
-        return false;
-      }
-      const match = findByBarcode(products, code);
-      if (!match) {
-        onNotify(`El código ${code} no está registrado. Agrégalo en Inventario.`, 'error');
-        return false;
-      }
-      setReceipt(null);
-      const action = resolveScanAction(match);
-      if (action.kind === 'weigh') {
-        setWeighTarget({ product: match.product, pres: action.presentation });
-        return true;
-      }
-      setWeighTarget(null);
-      return setLine(match.product, action.addMilli, action.presentationId, 'add');
-    },
-    [products, setLine, onNotify, checkoutOpen, overrideItem],
+  const { run, setLine, removeLine, flashToken } = useCartActions(
+    carts,
+    activeCart,
+    onRefresh,
+    onNotify,
   );
 
-  const handledScan = useRef<number | null>(null);
-  useEffect(() => {
-    if (!scanRequest || handledScan.current === scanRequest.nonce) return;
-    handledScan.current = scanRequest.nonce;
-    void handleBarcode(scanRequest.barcode);
-  }, [scanRequest, handleBarcode]);
+  const { whenReady, preparing, prepareModal } = usePrepare({
+    workerId: activeCart?.workerId ?? '',
+    onRefresh,
+    onNotify,
+  });
+  const modalOpen = Boolean(weighTarget || overrideItem || checkoutOpen || receipt || preparing);
+
+  const handleWeigh = useCallback((target: WeighTarget | null) => {
+    setReceipt(null);
+    setWeighTarget(target);
+  }, []);
+  const handleBarcode = useBarcodeSale({
+    products,
+    scanRequest,
+    busy: checkoutOpen || overrideItem !== null,
+    setLine,
+    whenReady,
+    onWeigh: handleWeigh,
+    onNotify,
+  });
 
   const togglePriceList = (list: PriceList) => {
     if (activeCart) void run(() => posClient.setCartPriceList(activeCart.id, list));
@@ -133,22 +123,26 @@ export function SalesPage({
 
   const searching = searchQuery.trim() !== '';
   const favorites = products.filter((p) => p.fastKey);
+  const shownCategories = categories.filter((c) => products.some((p) => p.categoryId === c.id));
   const category =
-    selectedCategoryId === FAVORITES && favorites.length === 0 ? EVERYTHING : selectedCategoryId;
+    selectedCategoryId === FAVORITES && favorites.length === 0
+      ? (shownCategories[0]?.id ?? EVERYTHING)
+      : selectedCategoryId;
   const shownProducts = searching
     ? searchProducts(products, searchQuery)
     : category === FAVORITES
       ? favorites
       : products.filter((p) => category === EVERYTHING || p.categoryId === category);
 
+  const openProduct = (chosen: ProductDto, pres: PresentationDto | null) =>
+    whenReady(chosen, (product) => setWeighTarget({ product, pres }));
+
   const handleSearchEnter = async () => {
     const text = searchQuery.trim();
     if (!text) return;
     if (/^\d{4,}$/.test(text)) {
       if (await handleBarcode(text)) setSearchQuery('');
-    } else if (shownProducts[0]) {
-      setWeighTarget({ product: shownProducts[0], pres: null });
-    }
+    } else if (shownProducts[0]) openProduct(shownProducts[0], null);
   };
 
   const handleConfirmSale = async (
@@ -179,7 +173,7 @@ export function SalesPage({
     <div className="relative flex h-full flex-col overflow-hidden lg:flex-row">
       <ProductCatalogGrid
         products={shownProducts}
-        categories={categories.filter((c) => products.some((p) => p.categoryId === c.id))}
+        categories={shownCategories}
         hasFavorites={favorites.length > 0}
         cart={activeCart}
         selectedCategoryId={category}
@@ -191,7 +185,7 @@ export function SalesPage({
         onSearchChange={setSearchQuery}
         onSearchEnter={() => void handleSearchEnter()}
         onQuickAdd={(prod, milli, presId) => void setLine(prod, milli, presId, 'add')}
-        onOpenProduct={(product, pres) => setWeighTarget({ product, pres })}
+        onOpenProduct={openProduct}
         onRestock={onRestock}
         onNewProduct={onNewProduct}
         cashOpen={cashOpen}
@@ -236,6 +230,7 @@ export function SalesPage({
         onOpenCheckout={openCheckout}
       />
 
+      {prepareModal}
       {weighTarget && (
         <WeighModal
           product={weighTarget.product}

@@ -29,6 +29,7 @@ export interface StockMovementDto {
   productId: string;
   productName: string;
   productIcon: string | null;
+  productPhotoAt: string | null;
   baseUnit: BaseUnit;
   qtyMilli: Milli;
   /** Only for purchases: how much of what came in is still there. */

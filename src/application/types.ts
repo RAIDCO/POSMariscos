@@ -41,11 +41,13 @@ export interface ProductDto {
   /** Which fridge it lives in; null when nobody said. */
   fridgeId: string | null;
   fridgeName: string | null;
-  /** Chosen picture; null means "guess it from the name". */
+  /** Chosen drawing; null leaves the picture blank. */
   icon: string | null;
+  /** When its photo was taken, or null without one. The photo is asked for apart. */
+  photoAt: string | null;
   stockMilli: Milli;
   isLowStockAlert: boolean;
-  /** When stock last came in. Purely informative. */
+  /** When stock last came in; null while nobody has said how much there is. */
   lastEntryAt: string | null;
   latestCostPerUnitCents: Cents | null;
   presentations: PresentationDto[];
@@ -296,6 +298,8 @@ export interface UpsertProductInput {
   /** Omitted keeps the current fridge / picture; null clears it. */
   fridgeId?: string | null | undefined;
   icon?: string | null | undefined;
+  /** A small picture as a data URL. */
+  photo?: string | null | undefined;
   /** Only needed when the price of an existing product changes. */
   workerId?: string | undefined;
   pin?: string | undefined;
@@ -313,4 +317,13 @@ export interface BulkPriceUpdateInput {
   pin: string;
   workerId: string;
   updates: { productId: string; retailPriceCents: Cents; wholesalePriceCents: Cents }[];
+}
+
+/** What a product still needs before its first sale. Each one can be said only once this way. */
+export interface PrepareProductInput {
+  productId: string;
+  workerId: string;
+  /** For retail and wholesale alike. */
+  priceCents?: Cents | undefined;
+  stockMilli?: Milli | undefined;
 }

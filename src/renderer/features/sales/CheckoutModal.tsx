@@ -109,7 +109,7 @@ export function CheckoutModal({
               onClick={() => chooseMode(id)}
               className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border-2 text-[12px] font-bold transition-colors sm:text-sm ${
                 mode === id
-                  ? 'border-cobalt bg-cobalt-wash text-cobalt'
+                  ? 'border-pino bg-pino-wash text-pino'
                   : 'border-line text-ink-muted hover:border-line-strong hover:text-ink'
               }`}
             >
@@ -187,7 +187,7 @@ export function CheckoutModal({
                       }}
                       onChange={(e) => set(key, e.target.value)}
                       placeholder="0"
-                      className={`field-control numerals text-2xl font-bold ${activeField === key ? 'border-cobalt' : ''}`}
+                      className={`field-control numerals text-2xl font-bold ${activeField === key ? 'border-pino' : ''}`}
                     />
                   </Field>
                 ))}
@@ -272,7 +272,7 @@ export function CheckoutModal({
                 type="checkbox"
                 checked={printTicket}
                 onChange={(e) => setPrintTicket(e.target.checked)}
-                className="h-6 w-6 accent-cobalt"
+                className="h-6 w-6 accent-pino"
               />
               Imprimir ticket
             </label>

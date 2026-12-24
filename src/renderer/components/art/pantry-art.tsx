@@ -42,14 +42,18 @@ export const PANTRY_ART = {
   ),
   sauce: (
     <>
-      <path d="M27 5 H37 V12 H27 Z" fill={SUN} />
+      <path d="M27 5 H37 V12 H27 Z" fill="#54656c" />
       <path
         d="M28 12 H36 C36 20 45 21 45 30 V54 C45 58 42 59 40 59 H24 C22 59 19 58 19 54 V30 C19 21 28 20 28 12 Z"
         fill="#e8826c"
       />
-      <path d="M19 33 H45 V51 H19 Z" fill={GLAZE} />
-      <path d="M25 46 C33 49 39 44 40 37 C34 37 26 39 25 46 Z" fill="#e8826c" />
-      <path d="M40 37 L42 35" />
+      <path d="M19 32 H45 V52 H19 Z" fill={GLAZE} />
+      <path
+        d="M22.500 42 C26 35.500 34 35.500 37.500 41 L42 37.500 V46.500 L37.500 43 C34 48.500 26 48.500 22.500 42 Z"
+        fill={SEA}
+        strokeWidth="1.900"
+      />
+      <Dots at="27.500,41" r={1.4} />
     </>
   ),
   tostadas: (

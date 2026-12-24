@@ -4,7 +4,7 @@ export type ButtonVariant = 'primary' | 'money' | 'secondary' | 'ghost' | 'dange
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-cobalt text-white hover:bg-cobalt-strong disabled:bg-line disabled:text-ink-muted',
+  primary: 'bg-pino text-white hover:bg-pino-strong disabled:bg-line disabled:text-ink-muted',
   money: 'bg-limon text-white hover:bg-limon-strong disabled:bg-line disabled:text-ink-muted',
   secondary:
     'border border-line-strong bg-surface text-ink hover:border-ink-muted hover:bg-hielo disabled:text-ink-faint',
@@ -34,7 +34,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center font-bold transition-colors disabled:cursor-not-allowed ${SIZE[size]} ${VARIANT[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center font-bold press disabled:cursor-not-allowed ${SIZE[size]} ${VARIANT[variant]} ${className}`}
       {...rest}
     />
   );
@@ -57,7 +57,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors ${
+      className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-muted press ${
         tone === 'danger' ? 'hover:bg-chile-wash hover:text-chile' : 'hover:bg-sunk hover:text-ink'
       } ${className}`}
       {...rest}
@@ -118,9 +118,9 @@ export function ChoiceChip({
     <button
       type="button"
       aria-pressed={selected}
-      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold transition-colors ${
+      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold press ${
         selected
-          ? 'border-cobalt bg-cobalt-wash text-cobalt'
+          ? 'border-pino bg-pino-wash text-pino'
           : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink'
       } ${className}`}
       {...rest}
@@ -192,7 +192,7 @@ export function SegmentedControl<T extends string>({
               size === 'sm' ? 'min-h-[32px] px-2.5 text-[13px]' : 'min-h-[40px] px-3.5 text-sm'
             } ${
               active
-                ? 'bg-surface text-cobalt shadow-[0_1px_2px_rgba(16,36,58,0.12)]'
+                ? 'bg-surface text-pino shadow-[0_1px_2px_rgba(6,42,56,0.12)]'
                 : 'text-ink-muted hover:text-ink'
             }`}
           >

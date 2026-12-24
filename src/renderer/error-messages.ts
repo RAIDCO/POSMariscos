@@ -42,6 +42,14 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
       `No alcanza la existencia: se pidieron ${formatMilli(m[1] ?? '')} y hay ${formatMilli(m[2] ?? '')}. Ajusta la cantidad o registra la compra.`,
   },
   {
+    match: /Product has no price: (.*)/i,
+    message: (m) => `${m[1] ?? 'Un producto'} todavía no tiene precio. Pónselo antes de cobrar.`,
+  },
+  {
+    match: /Product already has a price|Product was already counted/i,
+    message: () => 'Alguien ya lo hizo hace un momento. Vuelve a tocar el producto.',
+  },
+  {
     match: /Cannot complete a sale with an empty cart/i,
     message: () => 'La cuenta está vacía. Agrega productos antes de cobrar.',
   },

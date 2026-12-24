@@ -27,6 +27,8 @@ const METHODS: Record<keyof PosRequests, true> = {
   upsertProduct: true,
   bulkUpdatePrices: true,
   archiveProduct: true,
+  getProductPhotos: true,
+  prepareProduct: true,
   saveFridge: true,
   archiveFridge: true,
   setProductFridge: true,

@@ -53,9 +53,9 @@ export function SerialPortPicker({
             <button
               type="button"
               onClick={() => onChoose(port.portId)}
-              className="flex w-full items-center gap-3 rounded-xl border border-line px-4 py-3 text-left transition-colors hover:border-cobalt hover:bg-cobalt-wash"
+              className="flex w-full items-center gap-3 rounded-xl border border-line px-4 py-3 text-left transition-colors hover:border-pino hover:bg-pino-wash"
             >
-              <Cable className="h-5 w-5 shrink-0 text-cobalt" />
+              <Cable className="h-5 w-5 shrink-0 text-pino" />
               <span className="min-w-0">
                 <span className="block truncate font-bold text-ink">{port.displayName}</span>
                 <span className="block text-[13px] text-ink-muted">

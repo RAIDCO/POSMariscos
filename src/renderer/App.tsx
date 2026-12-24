@@ -11,7 +11,7 @@ import {
 } from './components/layout/navigation-types';
 import { NavRail } from './components/layout/NavRail';
 import { Button } from './components/ui/controls';
-import { TileMark } from './components/ui/TileMark';
+import { Logo } from './components/ui/Logo';
 import { Toast, type ToastMessage } from './components/ui/Toast';
 import { errorMessage } from './error-messages';
 import { CashPage } from './features/cash/CashPage';
@@ -19,8 +19,10 @@ import { FiadoPage } from './features/fiado/FiadoPage';
 import { type InventoryFocus, InventoryPage } from './features/inventory/InventoryPage';
 import { OrdersPage } from './features/orders/OrdersPage';
 import { findByBarcode } from './features/sales/barcode-lookup';
-import { SalesPage, type ScanRequest } from './features/sales/SalesPage';
+import { SalesPage } from './features/sales/SalesPage';
+import type { ScanRequest } from './features/sales/useBarcodeSale';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { finishSplash, rememberShopName } from './splash';
 
 export function App(): React.JSX.Element {
   const [data, setData] = useState<PosBootstrapData | null>(null);
@@ -57,6 +59,12 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const shopName = data?.business.name;
+  useEffect(() => {
+    if (shopName) rememberShopName(shopName);
+    if (shopName !== undefined || loadError) finishSplash();
+  }, [shopName, loadError]);
 
   /** Moving around by hand forgets whatever a scan had pointed at. */
   const go = useCallback((patch: Partial<NavigationState>) => {
@@ -129,7 +137,7 @@ export function App(): React.JSX.Element {
   if (!data) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-hielo text-ink">
-        <TileMark className={`h-16 w-16 text-cobalt ${loadError ? '' : 'animate-pulse'}`} />
+        <Logo className="h-20 w-20" />
         <p className="text-base font-bold">
           {loadError ? 'No se pudo abrir la base de datos' : 'Abriendo…'}
         </p>
@@ -175,7 +183,7 @@ export function App(): React.JSX.Element {
           onOpenCloud={() => go({ tab: 'settings', settings: 'cloud' })}
         />
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <main key={nav.tab} className="screen-enter min-h-0 min-w-0 flex-1 overflow-hidden">
           {nav.tab === 'sales' && (
             <SalesPage
               carts={data.carts}

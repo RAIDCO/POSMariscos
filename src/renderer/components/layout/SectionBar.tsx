@@ -34,7 +34,7 @@ export function SectionBar<T extends string>({
               onClick={() => onSelect(tab.id)}
               className={`shrink-0 border-b-[3px] px-3 pt-2.5 pb-3 text-[15px] font-bold whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'border-cobalt text-ink'
+                  ? 'border-pino text-ink'
                   : 'border-transparent text-ink-muted hover:border-line-strong hover:text-ink'
               }`}
             >

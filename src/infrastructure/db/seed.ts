@@ -35,6 +35,7 @@ export function seedMariscosDatabaseIfEmpty(
   const camaronGrande = repo.upsertProduct(
     {
       name: 'Camarón Cristal Grande S/C',
+      icon: 'shrimp',
       barcode: '750100000001',
       categoryId: catCamaron.id,
       baseUnit: 'kg',
@@ -54,6 +55,7 @@ export function seedMariscosDatabaseIfEmpty(
   const camaronPacotilla = repo.upsertProduct(
     {
       name: 'Camarón Pacotilla Cocido',
+      icon: 'shrimp-cooked',
       barcode: '750100000002',
       categoryId: catCamaron.id,
       baseUnit: 'kg',
@@ -72,6 +74,7 @@ export function seedMariscosDatabaseIfEmpty(
   const fileteTilapia = repo.upsertProduct(
     {
       name: 'Filete de Tilapia Fresco',
+      icon: 'fillet',
       barcode: '750100000003',
       categoryId: catFilete.id,
       baseUnit: 'kg',
@@ -90,6 +93,7 @@ export function seedMariscosDatabaseIfEmpty(
   const cevichePescado = repo.upsertProduct(
     {
       name: 'Ceviche Molido de Pescado',
+      icon: 'ceviche',
       barcode: '750100000004',
       categoryId: catPreparados.id,
       baseUnit: 'kg',
@@ -105,6 +109,7 @@ export function seedMariscosDatabaseIfEmpty(
   const pulpoCocido = repo.upsertProduct(
     {
       name: 'Pulpo Maya Cocido',
+      icon: 'octopus',
       barcode: '750100000005',
       categoryId: catPulpo.id,
       baseUnit: 'kg',
@@ -120,6 +125,7 @@ export function seedMariscosDatabaseIfEmpty(
   const surimiBarra = repo.upsertProduct(
     {
       name: 'Surimi Cangrejo en Barra',
+      icon: 'surimi',
       barcode: '750100000006',
       categoryId: catCongelados.id,
       baseUnit: 'kg',
@@ -138,6 +144,7 @@ export function seedMariscosDatabaseIfEmpty(
   const salsaHuichol = repo.upsertProduct(
     {
       name: 'Salsa Huichol Picante 190ml',
+      icon: 'sauce-red',
       barcode: '750105530001',
       categoryId: catSalsas.id,
       baseUnit: 'piece',
@@ -153,6 +160,7 @@ export function seedMariscosDatabaseIfEmpty(
   const tostadasCharola = repo.upsertProduct(
     {
       name: 'Paquete Tostadas Cevicheras (30 pzas)',
+      icon: 'tostadas',
       barcode: '750105530002',
       categoryId: catSalsas.id,
       baseUnit: 'piece',

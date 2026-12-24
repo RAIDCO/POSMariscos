@@ -163,8 +163,9 @@ function StartFromZero({
     <Panel className="p-5 sm:p-6">
       <h2 className="text-lg font-extrabold text-ink">Todavía hay datos de ejemplo</h2>
       <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-        Los productos, clientes y personas con que venía el programa sirven para practicar. Cuando
-        estén listos para vender de verdad, bórralos.
+        Hay ocho productos inventados y unos clientes para practicar. Cuando estén listos para
+        vender de verdad, bórralos. Tus productos se quedan con su precio y su foto; lo que hay de
+        cada uno se vuelve a contar.
         {demoData.salesCount > 0 &&
           ` También se borran las ${demoData.salesCount} ventas hechas hasta ahora.`}{' '}
         Se guarda un respaldo antes.
@@ -175,7 +176,7 @@ function StartFromZero({
             <PinInput value={pin} onChange={setPin} autoFocus />
           </Field>
           <Button type="submit" variant="danger" disabled={!pin.trim()}>
-            Borrar todo y empezar de cero
+            Borrar lo de ejemplo
           </Button>
           <Button variant="ghost" onClick={() => setAsking(false)}>
             Todavía no

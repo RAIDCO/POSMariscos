@@ -1,7 +1,10 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { nameSplash } from './splash';
 import './styles.css';
+
+nameSplash();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -13,4 +16,3 @@ createRoot(rootEl).render(
     <App />
   </React.StrictMode>,
 );
-

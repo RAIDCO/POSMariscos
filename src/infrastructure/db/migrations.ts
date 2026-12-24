@@ -1,11 +1,14 @@
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { MIGRATION_002_SQL } from './migration-002';
+import { keepGuessedIcons, MIGRATION_003_SQL } from './migration-003';
 
 export interface Migration {
   version: number;
   name: string;
   sql: string;
+  /** What SQL alone cannot say, in the same transaction. */
+  after?: (db: Database.Database) => void;
 }
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -269,6 +272,12 @@ export const MIGRATIONS: readonly Migration[] = [
     name: '002_fridges_cash_movements_sync_triggers',
     sql: MIGRATION_002_SQL,
   },
+  {
+    version: 3,
+    name: '003_product_photos_category_order',
+    sql: MIGRATION_003_SQL,
+    after: keepGuessedIcons,
+  },
 ];
 
 export function configureConnectionAndMigrate(
@@ -302,6 +311,7 @@ export function configureConnectionAndMigrate(
   for (const m of pending) {
     const runMigration = db.transaction(() => {
       db.exec(m.sql);
+      m.after?.(db);
       db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
         m.version,
         nowIso,

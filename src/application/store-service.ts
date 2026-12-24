@@ -7,6 +7,7 @@ import type {
   StoreRepositoryPort,
 } from './ports';
 import type { PrintResultDto } from './hardware-types';
+import type { PrepareProductInput, ProductDto } from './types';
 import type {
   BusinessProfileDto,
   DemoDataStatusDto,
@@ -48,6 +49,16 @@ export class StoreService {
       detail: {},
       nowIso: this.clock.nowIso(),
     });
+  }
+
+  getProductPhotos(productIds: readonly string[]): Record<string, string> {
+    return this.store.getProductPhotos(productIds);
+  }
+
+  /** The first price and the first count need no PIN: nothing that somebody decided changes. */
+  prepareProduct(input: PrepareProductInput): ProductDto {
+    this.store.prepareProduct(input, this.clock.nowIso());
+    return this.repo.listProducts().find((p) => p.id === input.productId)!;
   }
 
   renameWorker(workerId: string, name: string): void {

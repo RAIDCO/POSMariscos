@@ -113,6 +113,7 @@ export function InventoryPage({
           <FridgeBoard
             fridges={fridges}
             products={products}
+            categories={categories}
             onOpenProduct={setSheetId}
             onRefresh={onRefresh}
             onNotify={onNotify}
@@ -129,6 +130,7 @@ export function InventoryPage({
         {subTab === 'prices' && (
           <PricesForm
             products={products}
+            categories={categories}
             workers={workers}
             onRefresh={onRefresh}
             onNotify={onNotify}

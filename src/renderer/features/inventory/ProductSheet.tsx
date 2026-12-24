@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import type { FridgeDto } from '../../../application/store-types';
 import type { ProductDto } from '../../../application/types';
-import { formatMxn, formatQty } from '../../../domain/format';
+import { formatMxn } from '../../../domain/format';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
+import { PrepareModal } from '../../components/products/PrepareModal';
 import { ProductPicture } from '../../components/products/ProductPicture';
+import {
+  isReadyToSell,
+  needsPrice,
+  prepareLabel,
+  stockText,
+} from '../../components/products/readiness';
 import { Button, ChoiceChip, FieldGroup, PinInput } from '../../components/ui/controls';
 import { Modal } from '../../components/ui/Modal';
 import { errorMessage } from '../../error-messages';
@@ -33,6 +40,7 @@ export function ProductSheet({
   onNotify: Notify;
 }): React.JSX.Element {
   const [removing, setRemoving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [pin, setPin] = useState('');
   const unit = product.baseUnit === 'kg' ? 'kg' : 'pza';
 
@@ -49,8 +57,12 @@ export function ProductSheet({
   };
 
   const facts: [string, string][] = [
-    ['Precio menudeo', `${formatMxn(product.retailPriceCents)} por ${unit}`],
-    ['Precio mayoreo', `${formatMxn(product.wholesalePriceCents)} por ${unit}`],
+    ...(needsPrice(product)
+      ? ([['Precio', 'Se pregunta al venderlo']] as [string, string][])
+      : ([
+          ['Precio menudeo', `${formatMxn(product.retailPriceCents)} por ${unit}`],
+          ['Precio mayoreo', `${formatMxn(product.wholesalePriceCents)} por ${unit}`],
+        ] as [string, string][])),
     [
       'Última entrada',
       product.lastEntryAt
@@ -72,6 +84,23 @@ export function ProductSheet({
       : []),
   ];
 
+  if (preparing) {
+    return (
+      <PrepareModal
+        product={product}
+        workerId={workerId}
+        saveLabel="Guardar"
+        onReady={async () => {
+          await onRefresh();
+          onNotify(`${product.name} ya se puede vender`);
+          setPreparing(false);
+        }}
+        onClose={() => setPreparing(false)}
+        onNotify={onNotify}
+      />
+    );
+  }
+
   return (
     <Modal
       title={
@@ -83,9 +112,7 @@ export function ProductSheet({
               {product.categoryName ?? 'Sin categoría'}
             </span>
             <span className="numerals mt-1 block text-[34px] font-extrabold text-ink">
-              {product.stockMilli > 0
-                ? formatQty(product.stockMilli, product.baseUnit)
-                : 'Se acabó'}
+              {stockText(product)}
             </span>
           </span>
         </span>
@@ -93,8 +120,18 @@ export function ProductSheet({
       onClose={onClose}
       maxWidthClass="max-w-lg"
     >
+      {!isReadyToSell(product) && (
+        <Button
+          variant="primary"
+          size="lg"
+          className="mb-2 w-full"
+          onClick={() => setPreparing(true)}
+        >
+          {prepareLabel(product)}
+        </Button>
+      )}
       <div className="grid grid-cols-3 gap-2">
-        <Button variant="primary" onClick={onRestock}>
+        <Button variant={isReadyToSell(product) ? 'primary' : 'secondary'} onClick={onRestock}>
           Registrar compra
         </Button>
         <Button onClick={onTakeOut} disabled={product.stockMilli <= 0}>

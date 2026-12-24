@@ -86,7 +86,7 @@ export function ScannerCard({
             type="checkbox"
             checked={settings.scannerEnabled}
             onChange={(e) => updateSettings({ scannerEnabled: e.target.checked })}
-            className="h-5 w-5 accent-cobalt"
+            className="h-5 w-5 accent-pino"
           />
           Usar el lector
         </label>
@@ -95,7 +95,7 @@ export function ScannerCard({
             type="checkbox"
             checked={settings.scannerBeep}
             onChange={(e) => updateSettings({ scannerBeep: e.target.checked })}
-            className="h-5 w-5 accent-cobalt"
+            className="h-5 w-5 accent-pino"
           />
           Sonar al leer
         </label>

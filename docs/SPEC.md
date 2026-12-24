@@ -51,13 +51,13 @@ No PIN: selling, quick "took for home" adjustments.
 ## Engineering standards
 - TypeScript `strict`, `noUncheckedIndexedAccess`. ESLint (errors, not warnings), Prettier, LF line endings.
 - **No God Files (enforced by ESLint `max-lines`):** Every source file must have a single clear responsibility and stay under **240 lines** (excluding blank lines and comments). Views are split into feature folders (`src/renderer/features/<module>/`) + reusable UI primitives (`src/renderer/components/ui/`), and SQLite persistence is split by domain area (`src/infrastructure/db/repos/`).
-- **Visual & Color Standard ("Azulejo y hielo", see ADR-10):** tokens live in `src/renderer/styles.css` (`@theme`).
-  - **Surfaces:** cool tile/ice white canvas `hielo #EEF2F5`, `surface #FFFFFF` panels, `sunk #E6ECF1` wells. Borders over shadows.
-  - **Ink:** deep sea ink `#10243A` for text; `ink-muted #4D6175` for secondary text.
-  - **Cobalt `#1D47A1` (Talavera blue):** the one primary action per screen, active navigation, prices.
-  - **Limón `#3A7317`:** money coming in (Cobrar, change, abonos). **Mango `#8F5300`:** debt and practice mode. **Chile `#B3261E`:** danger and errors.
+- **Visual & Color Standard (sea green with blue, see ADR-17):** tokens live in `src/renderer/styles.css` (`@theme`).
+  - **Surfaces:** cool white canvas `hielo #EDF4F6`, `surface #FFFFFF` panels, `sunk #E0EAEE` wells, dark green menu `fondo #06393D`. Borders over shadows.
+  - **Ink:** navy ink `#0B2B3D` for text; `ink-muted #436070` for secondary text.
+  - **Pino `#005859` (dark sea green):** the one primary action per screen, active navigation, prices. **Azul `#1B5F8C`:** wholesale and fridges.
+  - **Limón `#14764F`:** money coming in (Cobrar, change, abonos). **Mango `#8F5300`:** debt and practice mode. **Chile `#B3261E`:** danger and errors.
   - **Type:** Atkinson Hyperlegible Next (UI) and Big Shoulders Display (prices, totals, weights), bundled locally via `@fontsource-variable` so they work offline and under the CSP.
-  - No dark or neon surfaces; no all-caps labels.
+  - No dark or neon surfaces besides the menu; no all-caps labels. Animations only answer an action, under 250 ms, opacity and transform only.
 - Layers (enforced by ESLint `no-restricted-imports`):
   - `domain/` pure: pricing, FIFO, fiado. No IO, no Electron, no SQLite, no `Date.now()`.
   - `application/` use cases, talk to ports only.

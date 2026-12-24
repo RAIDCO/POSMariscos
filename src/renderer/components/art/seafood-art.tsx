@@ -1,5 +1,5 @@
 import React from 'react';
-import { CORAL, Dots, GLAZE, SEA, SHELL, SUN } from './glaze';
+import { CORAL, Dots, GLAZE, PINK, SEA, SHELL, SUN } from './glaze';
 
 export const SEAFOOD_ART = {
   shrimp: (
@@ -34,12 +34,12 @@ export const SEAFOOD_ART = {
     <>
       <path
         d="M7 40 C8 24 30 13 50 16 C59 18 59 27 53 33 C45 42 28 51 15 50 C9 49 7 45 7 40 Z"
-        fill={CORAL}
+        fill={PINK}
       />
-      <path d="M12 43 C25 41 40 33 52 22" stroke={GLAZE} strokeWidth="2.6" />
+      <path d="M12 43 C25 41 40 33 52 22" stroke={CORAL} strokeWidth="2.6" />
       <path
         d="M17 32 C21 34 22 37 22 41 M26 26 C30 28 32 32 32 37 M36 21 C40 23 42 27 42 31"
-        stroke={GLAZE}
+        stroke={CORAL}
         strokeWidth="2.6"
       />
       <path d="M7 40 C8 24 30 13 50 16 C59 18 59 27 53 33 C45 42 28 51 15 50 C9 49 7 45 7 40 Z" />

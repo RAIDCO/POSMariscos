@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { resolveProductIcon } from '../src/domain/product-icons';
+import { knownIcon, PRODUCT_ICONS, suggestIcon } from '../src/domain/product-icons';
+import { cropSquare, dragFraming, WHOLE } from '../src/renderer/components/photo/crop';
 import { pressKey } from '../src/renderer/components/ui/NumPad';
 import { draftFromProduct, draftToInput } from '../src/renderer/features/inventory/product-draft';
 import { suggestCash } from '../src/renderer/features/sales/checkout-payments';
 import { rangeOfDays } from '../src/renderer/format-time';
 
 describe('product pictures', () => {
-  it('guesses the picture from the name, then from the category', () => {
-    expect(resolveProductIcon({ name: 'Camarón Cristal Grande' })).toBe('shrimp');
-    expect(resolveProductIcon({ name: 'PULPO maya' })).toBe('octopus');
-    expect(resolveProductIcon({ name: 'Especial de la casa', categoryName: 'Camarón' })).toBe(
-      'shrimp',
-    );
-    expect(resolveProductIcon({ name: 'Bolsa de regalo' })).toBe('box');
+  it('suggests one from the name, then from the category, or none at all', () => {
+    expect(suggestIcon('Camarón Cristal Grande')).toBe('shrimp');
+    expect(suggestIcon('PULPO maya')).toBe('octopus');
+    expect(suggestIcon('Ceviche de pescado')).toBe('ceviche');
+    expect(suggestIcon('Salsa Huichol negra')).toBe('sauce-black');
+    expect(suggestIcon('Especial de la casa', 'Camarón')).toBe('shrimp');
+    expect(suggestIcon('Regalo')).toBeNull();
   });
 
-  it('respects the picture chosen by hand and ignores one that no longer exists', () => {
-    expect(resolveProductIcon({ name: 'Camarón', icon: 'sauce' })).toBe('sauce');
-    expect(resolveProductIcon({ name: 'Camarón', icon: 'gone' })).toBe('shrimp');
+  it('stays blank until one is chosen, and when the chosen one no longer exists', () => {
+    expect(knownIcon(null)).toBeNull();
+    expect(knownIcon('gone')).toBeNull();
+    expect(knownIcon('sauce')).toBe('sauce');
+    expect(new Set(PRODUCT_ICONS.map((i) => i.id)).size).toBe(PRODUCT_ICONS.length);
   });
 });
 
@@ -58,11 +61,40 @@ describe('days in the store', () => {
 });
 
 describe('new product', () => {
+  it('can be saved before knowing the price, which then needs no PIN', () => {
+    const input = draftToInput({ ...draftFromProduct(null, ''), name: 'Jaiba' }, undefined);
+    expect(input.retailPriceCents).toBe(0);
+    expect(input.photo).toBeUndefined();
+  });
+
   it('needs only a name and a price: fridge, code and the rest stay empty', () => {
     const draft = { ...draftFromProduct(null, ''), name: 'Jaiba', retail: '180' };
     const input = draftToInput(draft, undefined);
     expect(input.name).toBe('Jaiba');
     expect(input.fridgeId ?? null).toBeNull();
     expect(input.barcode ?? null).toBeNull();
+  });
+});
+
+describe('framing a photo', () => {
+  it('keeps the biggest square and never leaves the picture', () => {
+    expect(cropSquare(1280, 720, WHOLE)).toEqual({ left: 280, top: 0, size: 720 });
+    expect(cropSquare(1280, 720, { zoom: 2, x: 0, y: 1 })).toEqual({
+      left: 0,
+      top: 360,
+      size: 360,
+    });
+    expect(cropSquare(100, 400, { zoom: 99, x: 0.5, y: 0.5 }).size).toBe(25);
+  });
+
+  it('follows the finger and stops at the border', () => {
+    const near = { ...WHOLE, zoom: 2 };
+    const right = dragFraming(1000, 1000, near, 0.25, 0);
+    expect(right.x).toBeCloseTo(0.375);
+    expect(dragFraming(1000, 1000, near, 5, 0).x).toBeCloseTo(0.25);
+    // Coming back moves at once, without undoing the part that went past the border.
+    expect(dragFraming(1000, 1000, dragFraming(1000, 1000, near, 5, 0), -0.1, 0).x).toBeCloseTo(
+      0.3,
+    );
   });
 });

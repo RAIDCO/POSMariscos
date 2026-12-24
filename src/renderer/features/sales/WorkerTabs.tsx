@@ -40,10 +40,7 @@ export function WorkerTabs({
           placeholder="Nombre de quien atiende"
           className="field-control min-w-0 flex-1 py-2"
         />
-        <button
-          type="submit"
-          className="rounded-lg bg-cobalt px-3 py-2 text-sm font-bold text-white"
-        >
+        <button type="submit" className="rounded-lg bg-pino px-3 py-2 text-sm font-bold text-white">
           Agregar
         </button>
         <button
@@ -79,15 +76,13 @@ export function WorkerTabs({
                 : 'text-ink-muted hover:bg-sunk hover:text-ink'
             }`}
           >
-            {active && (
-              <span className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-cobalt" />
-            )}
+            {active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b-full bg-pino" />}
             <span className="truncate">{cart.workerName}</span>
             {count > 0 && (
               <span
                 aria-label={`${count} productos`}
                 className={`numerals rounded-full px-1.5 py-0.5 text-[13px] font-extrabold ${
-                  active ? 'bg-cobalt text-white' : 'bg-line text-ink'
+                  active ? 'bg-pino text-white' : 'bg-line text-ink'
                 }`}
               >
                 {count}

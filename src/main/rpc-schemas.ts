@@ -31,6 +31,19 @@ export const voidAndReloadSchema = voidSaleSchema.extend({
   targetCartId: z.string().min(1),
 });
 
+/** The screens shrink every photo to about 20 KB before sending it; this leaves plenty of room. */
+const photoSchema = z
+  .string()
+  .max(400_000)
+  .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/);
+
+export const prepareProductSchema = z.object({
+  productId: z.string().min(1),
+  workerId: z.string().min(1),
+  priceCents: z.number().int().positive().optional(),
+  stockMilli: z.number().int().positive().optional(),
+});
+
 export const upsertProductSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1),
@@ -43,6 +56,7 @@ export const upsertProductSchema = z.object({
   fastKey: z.boolean(),
   fridgeId: z.string().min(1).nullable().optional(),
   icon: z.string().min(1).max(40).nullable().optional(),
+  photo: photoSchema.nullable().optional(),
   workerId: z.string().min(1).optional(),
   pin: z.string().optional(),
   presentations: z

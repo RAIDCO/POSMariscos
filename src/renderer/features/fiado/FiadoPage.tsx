@@ -147,7 +147,7 @@ export function FiadoPage({
                   type="checkbox"
                   checked={newWholesale}
                   onChange={(e) => setNewWholesale(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-cobalt"
+                  className="mt-0.5 h-4 w-4 accent-pino"
                 />
                 <span>
                   <strong>Siempre precio de mayoreo.</strong> Al elegirlo en una cuenta, la cuenta

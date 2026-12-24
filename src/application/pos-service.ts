@@ -73,6 +73,8 @@ export class PosService {
     const current = input.id ? this.listProducts().find((p) => p.id === input.id) : undefined;
     const priceChanged =
       current !== undefined &&
+      // Until somebody says the first price there is none to protect.
+      current.retailPriceCents !== 0 &&
       (current.retailPriceCents !== input.retailPriceCents ||
         current.wholesalePriceCents !== input.wholesalePriceCents);
     if (!priceChanged) return this.repo.upsertProduct(input, this.clock.nowIso());

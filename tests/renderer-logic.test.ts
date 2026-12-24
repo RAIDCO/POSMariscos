@@ -24,6 +24,7 @@ function product(partial: Partial<ProductDto> & Pick<ProductDto, 'id' | 'baseUni
     fridgeId: null,
     fridgeName: null,
     icon: null,
+    photoAt: null,
     isLowStockAlert: false,
     lastEntryAt: null,
     latestCostPerUnitCents: null,

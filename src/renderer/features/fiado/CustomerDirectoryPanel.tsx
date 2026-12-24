@@ -43,15 +43,15 @@ export function CustomerDirectoryPanel({
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => onSelectCustomer(c.id)}
                 className={`relative flex w-full items-center justify-between gap-3 border-b border-line px-4 py-3 text-left transition-colors ${
-                  selected ? 'bg-cobalt-wash' : 'hover:bg-hielo'
+                  selected ? 'bg-pino-wash' : 'hover:bg-hielo'
                 }`}
               >
                 {selected && (
-                  <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-cobalt" />
+                  <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-pino" />
                 )}
                 <span className="min-w-0">
                   <span
-                    className={`block truncate font-bold ${selected ? 'text-cobalt' : 'text-ink'}`}
+                    className={`block truncate font-bold ${selected ? 'text-pino' : 'text-ink'}`}
                   >
                     {c.name}
                   </span>
@@ -81,7 +81,7 @@ export function CustomerDirectoryPanel({
             <button
               type="button"
               onClick={onOpenNewCustomer}
-              className="font-bold text-cobalt underline"
+              className="font-bold text-pino underline"
             >
               Registrar cliente nuevo
             </button>

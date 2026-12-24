@@ -29,6 +29,7 @@ import type {
   FiadoLedgerEntryDto,
   HealthStatusDto,
   OrderDto,
+  PrepareProductInput,
   ProductDto,
   ProfitReportDto,
   ReceivePurchaseInput,
@@ -100,6 +101,9 @@ export interface PosApi {
   upsertProduct(input: UpsertProductInput): Promise<ProductDto>;
   bulkUpdatePrices(input: BulkPriceUpdateInput): Promise<ProductDto[]>;
   archiveProduct(productId: string, workerId: string, pin: string): Promise<void>;
+  /** Photos as data URLs, by product id. */
+  getProductPhotos(productIds: string[]): Promise<Record<string, string>>;
+  prepareProduct(input: PrepareProductInput): Promise<ProductDto>;
 
   // Fridges
   saveFridge(input: { id?: string | undefined; name: string }): Promise<FridgeDto>;
