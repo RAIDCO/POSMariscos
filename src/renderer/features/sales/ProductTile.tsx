@@ -7,7 +7,7 @@ import {
   needsCount,
   needsPrice,
   prepareLabel,
-  stockText,
+  stockLine,
 } from '../../components/products/readiness';
 
 interface ProductTileProps {
@@ -92,7 +92,7 @@ export function ProductTile({
             )}
           </span>
           <span className="mt-1 truncate text-[13px] text-ink-muted">
-            {product.stockMilli > 0 ? `Hay ${stockText(product)}` : stockText(product)}
+            {stockLine(product)}
             {product.fridgeName && `, ${product.fridgeName}`}
           </span>
         </span>

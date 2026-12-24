@@ -20,6 +20,8 @@ export interface InventoryFocus {
   openSheet: boolean;
   /** A scanned code that belongs to no product yet. */
   barcode: string;
+  /** Somebody was selling and needs this to go on: the form goes back there. */
+  fromSales: boolean;
   nonce: number;
 }
 
@@ -27,6 +29,7 @@ interface InventoryPageProps {
   subTab: InventorySubTab;
   onSelectSubTab: (tab: InventorySubTab) => void;
   focus: InventoryFocus | null;
+  onBackToSales: () => void;
   products: ProductDto[];
   categories: CategoryDto[];
   suppliers: SupplierDto[];
@@ -41,6 +44,7 @@ export function InventoryPage({
   subTab,
   onSelectSubTab,
   focus,
+  onBackToSales,
   products,
   categories,
   suppliers,
@@ -75,6 +79,8 @@ export function InventoryPage({
     if (tab === 'product') setEditingId(productId || null);
     onSelectSubTab(tab);
   };
+
+  const closeForm = () => (focus?.fromSales ? onBackToSales() : go(lastView));
 
   return (
     <div className="flex h-full flex-col">
@@ -142,18 +148,19 @@ export function InventoryPage({
             suppliers={suppliers}
             productId={formProductId}
             onSelectProduct={setFormProductId}
-            onDone={() => go(lastView)}
+            onDone={closeForm}
             onRefresh={onRefresh}
             onNotify={onNotify}
           />
         )}
         {subTab === 'adjust' && (
           <AdjustForm
+            initialReason={focus?.fromSales ? 'count_fix' : 'home_use'}
             products={products}
             workers={workers}
             productId={formProductId}
             onSelectProduct={setFormProductId}
-            onDone={() => go(lastView)}
+            onDone={closeForm}
             onRefresh={onRefresh}
             onNotify={onNotify}
           />

@@ -8,8 +8,6 @@ export interface HardwareSettings {
   scaleBaudRate: number;
   /** The adapter that worked last time, so the program reconnects to that one and no other. */
   scalePort: SerialPortIds | null;
-  scannerEnabled: boolean;
-  scannerBeep: boolean;
   /** When each device last passed its test on this computer. */
   testedAt: Partial<Record<HardwareDevice, string>>;
 }
@@ -18,8 +16,6 @@ const DEFAULTS: HardwareSettings = {
   scaleProtocol: 'TORREY_PCR',
   scaleBaudRate: 115200,
   scalePort: null,
-  scannerEnabled: true,
-  scannerBeep: true,
   testedAt: {},
 };
 

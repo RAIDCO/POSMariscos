@@ -15,6 +15,10 @@ export function stockText(p: ProductDto): string {
   return needsCount(p) ? 'Sin contar' : 'Se acabó';
 }
 
+/** "Hay 3 kg", or why there is none. */
+export const stockLine = (p: ProductDto): string =>
+  p.stockMilli > 0 ? `Hay ${stockText(p)}` : stockText(p);
+
 /** The button that asks for whatever is missing. */
 export function prepareLabel(p: ProductDto): string {
   if (!needsPrice(p)) return 'Decir cuánto hay';

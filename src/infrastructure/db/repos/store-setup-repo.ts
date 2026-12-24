@@ -1,5 +1,4 @@
 import type {
-  BusinessProfileDto,
   DemoDataStatusDto,
   FridgeDto,
   StockMovementDto,
@@ -9,27 +8,11 @@ import type { BaseUnit } from '../../../domain/format';
 import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from '../sample-names';
 import type { DbContext } from './outbox-audit-helper';
 
-const DEFAULT_PROFILE: BusinessProfileDto = {
-  name: 'Mariscos',
-  phone: '',
-  address: 'Aguascalientes',
-  footer: '¡Gracias por su compra!',
-};
-
 function getSetting(ctx: DbContext, key: string): string | null {
   const row = ctx.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
     | { value: string }
     | undefined;
   return row?.value ?? null;
-}
-
-function setSetting(ctx: DbContext, key: string, value: string, nowIso: string): void {
-  ctx.db
-    .prepare(
-      `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    )
-    .run(key, value, nowIso);
 }
 
 // --- Fridges ---------------------------------------------------------------------------------
@@ -112,23 +95,6 @@ export function archiveWorker(ctx: DbContext, workerId: string, nowIso: string):
     .get(workerId) as { c: number };
   if (open.c > 0) throw new Error('Worker still has products in the open account');
   ctx.db.prepare('UPDATE workers SET active = 0, updated_at = ? WHERE id = ?').run(nowIso, workerId);
-}
-
-// --- Business data on the ticket -------------------------------------------------------------
-
-export function getBusinessProfile(ctx: DbContext): BusinessProfileDto {
-  const raw = getSetting(ctx, 'business_profile');
-  if (!raw) return DEFAULT_PROFILE;
-  return { ...DEFAULT_PROFILE, ...(JSON.parse(raw) as Partial<BusinessProfileDto>) };
-}
-
-export function saveBusinessProfile(
-  ctx: DbContext,
-  profile: BusinessProfileDto,
-  nowIso: string,
-): BusinessProfileDto {
-  setSetting(ctx, 'business_profile', JSON.stringify(profile), nowIso);
-  return profile;
 }
 
 // --- Entries and exits log -------------------------------------------------------------------

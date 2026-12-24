@@ -1,4 +1,11 @@
-import { assertInt, MILLI_PER_UNIT, type Cents, type Milli } from './money';
+import {
+  assertInt,
+  type Cents,
+  MAX_CENTS,
+  MAX_QTY_MILLI,
+  type Milli,
+  MILLI_PER_UNIT,
+} from './money';
 
 export type BaseUnit = 'kg' | 'piece';
 
@@ -41,7 +48,9 @@ export function parsePesosToCents(input: string): Cents {
   const pesos = Number(match[1]);
   const fracRaw = match[2] ?? '';
   const centavos = Number(fracRaw.padEnd(2, '0'));
-  return pesos * 100 + centavos;
+  const total = pesos * 100 + centavos;
+  if (total > MAX_CENTS) throw new RangeError(`Invalid money amount: "${input}"`);
+  return total;
 }
 
 /** Parse a user-entered quantity string (e.g. "2.35" or "1.250") into integer milli-units. */
@@ -58,6 +67,7 @@ export function parseQtyToMilli(input: string): Milli {
   if (total <= 0) {
     throw new RangeError('Quantity must be greater than zero');
   }
+  if (total > MAX_QTY_MILLI) throw new RangeError(`Invalid quantity: "${input}"`);
   return total;
 }
 

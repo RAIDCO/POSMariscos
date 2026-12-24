@@ -85,7 +85,8 @@ export function ProfitView({
   const net = report.netAfterShrinkageCents;
   const margin =
     report.totalRevenueCents > 0 ? Math.round((net / report.totalRevenueCents) * 100) : 0;
-  const best = Math.max(1, ...report.salesByWorker.map((w) => w.totalCents));
+  const sellers = report.salesByWorker.filter((w) => w.salesCount > 0);
+  const best = Math.max(1, ...sellers.map((w) => w.totalCents));
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -118,7 +119,11 @@ export function ProfitView({
       <Panel className="p-5 sm:p-6">
         <SumRow
           label="Vendido"
-          note={`${countSales(report.salesCount)}, mayoreo ${formatMxn(report.wholesaleRevenueCents)}`}
+          note={
+            report.wholesaleRevenueCents > 0
+              ? `${countSales(report.salesCount)}, ${formatMxn(report.wholesaleRevenueCents)} a mayoreo`
+              : countSales(report.salesCount)
+          }
           cents={report.totalRevenueCents}
         />
         <SumRow
@@ -131,7 +136,8 @@ export function ProfitView({
           <span>
             <span className="block text-lg font-extrabold text-ink">Ganancia</span>
             <span className="text-sm text-ink-muted">
-              {margin}% de lo vendido, antes de renta, luz y sueldos
+              {report.totalRevenueCents > 0 && `${margin}% de lo vendido, `}
+              {report.totalRevenueCents > 0 ? 'antes' : 'Antes'} de renta, luz y sueldos
             </span>
           </span>
           <span
@@ -140,13 +146,22 @@ export function ProfitView({
             {formatMxn(net)}
           </span>
         </div>
+        {report.revenueWithoutCostCents > 0 && (
+          <p className="mt-4 rounded-xl bg-mango-wash px-4 py-3 text-sm text-ink">
+            <strong>
+              De {formatMxn(report.revenueWithoutCostCents)} vendidos no se sabe el costo
+            </strong>
+            , así que la ganancia real es menor. Anota lo que pagas en Registrar compra y se va
+            corrigiendo solo.
+          </p>
+        )}
       </Panel>
 
-      {report.salesByWorker.length > 0 && (
+      {sellers.length > 0 && (
         <Panel className="p-5 sm:p-6">
           <h3 className="font-extrabold text-ink">Quién vendió</h3>
           <ul className="mt-3 space-y-3">
-            {report.salesByWorker.map((w) => (
+            {sellers.map((w) => (
               <li key={w.workerId} className="grid grid-cols-[7rem_1fr_auto] items-center gap-4">
                 <span className="truncate font-bold text-ink">{w.workerName}</span>
                 <span className="h-3 overflow-hidden rounded-full bg-sunk" aria-hidden="true">

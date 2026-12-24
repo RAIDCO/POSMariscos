@@ -11,6 +11,7 @@ const ACTION_LABEL: Record<string, string> = {
   view_profit_report: 'Abrió el reporte de ganancia',
   configure_cloud_sync: 'Cambió la nube',
   change_pin: 'Cambio de PIN',
+  open_setup: 'Entrar a instalación',
   clear_demo_data: 'Empezar de cero',
   open_cash_drawer: 'Abrió el cajón',
   printer_failure: 'Falló la impresora',

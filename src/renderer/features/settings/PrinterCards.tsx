@@ -5,7 +5,6 @@ import {
   resolvePrintMethod,
   type SystemPrinterDto,
 } from '../../../application/hardware-types';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import {
   buildTestTicket,
   renderTicketText,
@@ -23,12 +22,10 @@ import { DeviceCard, Trouble } from './DeviceCard';
 
 /** The drawer opens through the printer, so both cards share one setup. */
 export function PrinterCards({
-  business,
   workerId,
   onRefresh,
   onNotify,
 }: {
-  business: BusinessProfileDto;
   workerId: string;
   onRefresh: () => Promise<void>;
   onNotify: Notify;
@@ -196,27 +193,12 @@ export function PrinterCards({
       <DeviceCard
         device="drawer"
         title="Cajón de dinero"
-        status={
-          !chosen
-            ? 'Primero elige la impresora'
-            : config.openCashDrawer
-              ? 'Se abre al cobrar en efectivo'
-              : 'No se abre solo'
-        }
+        status={chosen ? 'Se abre solo al cobrar en efectivo' : 'Primero elige la impresora'}
       >
         <p className="text-sm text-ink">
           Se conecta a la impresora, no a la computadora. Es un cable parecido al del teléfono, en
           el puerto que dice DK o Cash Drawer.
         </p>
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={config.openCashDrawer}
-            onChange={(e) => void save({ openCashDrawer: e.target.checked })}
-            className="h-5 w-5 accent-pino"
-          />
-          Abrirlo solo al cobrar en efectivo
-        </label>
         <Button
           disabled={!chosen || !direct || busy}
           onClick={() =>
@@ -245,7 +227,7 @@ export function PrinterCards({
           <div className="rounded-xl bg-hielo py-4">
             <TicketPreview
               text={renderTicketText(
-                buildTestTicket(business, config.paperWidthMm, new Date().toISOString()),
+                buildTestTicket(config.paperWidthMm, new Date().toISOString()),
                 TICKET_COLUMNS[config.paperWidthMm],
               )}
             />

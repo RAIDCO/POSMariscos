@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import type { CartDto, SaleDto, WorkerDto } from '../../../application/types';
 import { formatMxn, formatQty } from '../../../domain/format';
 import { posClient } from '../../api';
@@ -23,7 +22,6 @@ export function SalesView({
   latestSales,
   workers,
   activeCart,
-  business,
   onSwitchToSales,
   onRefresh,
   onNotify,
@@ -32,7 +30,6 @@ export function SalesView({
   latestSales: SaleDto[];
   workers: WorkerDto[];
   activeCart: CartDto | undefined;
-  business: BusinessProfileDto;
   onSwitchToSales: () => void;
   onRefresh: () => Promise<void>;
   onNotify: Notify;
@@ -103,6 +100,11 @@ export function SalesView({
         )}
       </div>
 
+      {sales !== null && sales.length > 0 && (
+        <p className="text-sm text-ink-muted">
+          Toca una venta para ver su ticket, corregirla o cancelarla.
+        </p>
+      )}
       <Panel className="overflow-x-auto">
         {sales?.length === 0 ? (
           <EmptyState
@@ -176,7 +178,6 @@ export function SalesView({
           sale={open}
           activeCart={activeCart}
           workerId={activeCart?.workerId ?? workers[0]?.id ?? ''}
-          business={business}
           onSwitchToSales={onSwitchToSales}
           onClose={() => setOpenId(null)}
           onRefresh={onRefresh}

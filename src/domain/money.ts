@@ -7,6 +7,13 @@ export type Milli = number;
 
 export const MILLI_PER_UNIT = 1000;
 
+/**
+ * More than this shop will ever see in one line. A barcode that lands in a weight or a price box
+ * (13 digits) is then simply not a valid amount, and quantity x price always fits in an integer.
+ */
+export const MAX_QTY_MILLI: Milli = 9_999_999;
+export const MAX_CENTS: Cents = 99_999_999;
+
 export function assertInt(n: number, label: string): void {
   if (!Number.isSafeInteger(n)) {
     throw new RangeError(`${label} must be a safe integer, got ${n}`);

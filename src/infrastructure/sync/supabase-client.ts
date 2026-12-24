@@ -60,7 +60,8 @@ async function authHeaders(
   if (!creds.email || !creds.password) {
     return {
       ok: false,
-      error: 'No se puede leer la contraseña guardada en esta computadora. Escríbela otra vez en Ajustes.',
+      error:
+        'No se puede leer la contraseña guardada en esta computadora. Escríbela otra vez en Ajustes, Instalación.',
     };
   }
 

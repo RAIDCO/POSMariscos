@@ -44,7 +44,7 @@ export function evaluateCheckout(
   hasCustomer: boolean,
   inputs: CheckoutInputs,
 ): CheckoutEvaluation {
-  if (totalCents <= 0) return { ok: false, reason: 'La cuenta está vacía.' };
+  if (totalCents <= 0) return { ok: false, reason: 'No hay nada que cobrar.' };
 
   if (mode === 'cash') {
     const tendered =

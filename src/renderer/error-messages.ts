@@ -37,9 +37,9 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
       `PIN bloqueado por intentos fallidos. Vuelve a intentar a las ${formatTime(m[1] ?? '')}.`,
   },
   {
-    match: /Insufficient stock: requested (\d+), available (\d+)/i,
+    match: /Insufficient stock(?: of "(.*)")?: requested (\d+), available (\d+)/i,
     message: (m) =>
-      `No alcanza la existencia: se pidieron ${formatMilli(m[1] ?? '')} y hay ${formatMilli(m[2] ?? '')}. Ajusta la cantidad o registra la compra.`,
+      `No alcanza ${m[1] ?? 'lo que hay'}: se pidieron ${formatMilli(m[2] ?? '')} y hay ${formatMilli(m[3] ?? '')}. Baja la cantidad, registra la compra o corrige lo que hay.`,
   },
   {
     match: /Product has no price: (.*)/i,
@@ -67,7 +67,7 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   },
   {
     match: /Fiado balance cannot become negative/i,
-    message: () => 'El saldo de fiado no puede quedar en negativo.',
+    message: () => 'No debe tanto. Revisa la cantidad.',
   },
   {
     match: /already an open cash cut/i,
@@ -112,7 +112,7 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   },
   {
     match: /No printer configured|printer disconnected/i,
-    message: () => 'No hay impresora. Elígela en Ajustes, Equipo.',
+    message: () => 'No hay impresora. Se elige en Ajustes, Instalación.',
   },
   {
     match: /Invalid money amount: "(.*)"/i,
@@ -141,6 +141,19 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   {
     match: /Failed to fetch|NetworkError|ECONNREFUSED/i,
     message: () => 'No hay conexión con la base de datos local. Reinicia el programa.',
+  },
+  // Last, for whatever has no message of its own: never raw English at the counter.
+  {
+    match: /not found/i,
+    message: () => 'Eso ya no está. Sal de esta pantalla y vuelve a entrar.',
+  },
+  {
+    match: /must be|must have|must contain|cannot be|Only a count can/i,
+    message: () => 'Algún dato no es válido. Revisa los campos e intenta de nuevo.',
+  },
+  {
+    match: /SQLITE|constraint failed|database/i,
+    message: () => 'No se pudo guardar. Intenta de nuevo; si sigue igual, reinicia el programa.',
   },
 ];
 

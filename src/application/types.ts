@@ -219,6 +219,8 @@ export interface ProfitReportDto {
   retailRevenueCents: Cents;
   wholesaleRevenueCents: Cents;
   costOfGoodsSoldCents: Cents;
+  /** Sold without anybody having written down its cost. */
+  revenueWithoutCostCents: Cents;
   grossProfitCents: Cents;
   shrinkageCostCents: Cents;
   netAfterShrinkageCents: Cents;

@@ -86,10 +86,7 @@ export type ActivePosScreenContext =
   | { tab: 'fiado'; subTab: 'accounts' | 'customer' }
   | { tab: 'orders'; subTab: 'list' | 'new_order' }
   | { tab: 'cash'; subTab: 'cut' | 'sales' | 'profit' }
-  | {
-      tab: 'settings';
-      subTab: 'hardware' | 'business' | 'people' | 'cloud' | 'history';
-    };
+  | { tab: 'settings' };
 
 export type BarcodeRoutingDecision =
   | { action: 'ADD_TO_ACTIVE_CART'; barcode: string }
@@ -103,10 +100,10 @@ export type BarcodeRoutingDecision =
 
 /** The scale is only asked for its weight on screens where something gets weighed. */
 export function isScaleActiveInScreen(ctx: ActivePosScreenContext): boolean {
-  if (ctx.tab === 'sales') return true;
-  if (ctx.tab === 'inventory') return ctx.subTab === 'purchase' || ctx.subTab === 'adjust';
-  if (ctx.tab === 'orders') return ctx.subTab === 'new_order';
-  return ctx.tab === 'settings' && ctx.subTab === 'hardware';
+  if (ctx.tab === 'sales' || ctx.tab === 'settings') return true;
+  // From the fridges and the list a product can be weighed to say how much there is.
+  if (ctx.tab === 'inventory') return !['log', 'prices', 'product'].includes(ctx.subTab);
+  return ctx.tab === 'orders' && ctx.subTab === 'new_order';
 }
 
 /** What scanning a barcode does, depending on the screen that is open. */
@@ -130,8 +127,7 @@ export function resolveBarcodeScanRouting(
   }
   if (ctx.tab === 'orders' && ctx.subTab === 'new_order')
     return { action: 'ADD_TO_NEW_ORDER', barcode };
-  if (ctx.tab === 'settings' && ctx.subTab === 'hardware')
-    return { action: 'TEST_SCANNER', barcode };
+  if (ctx.tab === 'settings') return { action: 'TEST_SCANNER', barcode };
   return {
     action: 'IGNORE',
     reason: 'Para usar el lector, abre Vender o Inventario.',

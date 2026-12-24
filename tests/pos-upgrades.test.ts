@@ -166,7 +166,7 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(liveCut.expectedCardCents).toBe(36000);
 
     const text = formatCashCutTicketText(liveCut);
-    expect(text).toContain('Tarjeta/Terminal:');
+    expect(text).toContain('Tarjeta');
     expect(text).toContain('$360.00');
   });
 
@@ -184,7 +184,7 @@ describe('POS Upgrades & Regression Guards', () => {
     });
 
     expect(printer.getStatus()).toBe('simulated');
-    service.configurePrinter({ deviceName: 'POS-80', paperWidthMm: 80, openCashDrawer: true });
+    service.configurePrinter({ deviceName: 'POS-80', paperWidthMm: 80 });
     expect(printer.getStatus()).toBe('ready');
 
     const testRes = await service.printTestTicket();

@@ -35,6 +35,7 @@ const REASONS: { value: AdjustmentReason; label: string; help: string }[] = [
 const PIN_FROM_MILLI = 5000;
 
 export function AdjustForm({
+  initialReason,
   products,
   workers,
   productId,
@@ -43,6 +44,7 @@ export function AdjustForm({
   onRefresh,
   onNotify,
 }: {
+  initialReason: AdjustmentReason;
   products: ProductDto[];
   workers: WorkerDto[];
   productId: string;
@@ -51,7 +53,7 @@ export function AdjustForm({
   onRefresh: () => Promise<void>;
   onNotify: Notify;
 }): React.JSX.Element {
-  const [reason, setReason] = useState<AdjustmentReason>('home_use');
+  const [reason, setReason] = useState<AdjustmentReason>(initialReason);
   const [qty, setQty] = useState('');
   const [note, setNote] = useState('');
   const [workerId, setWorkerId] = useState(workers[0]?.id ?? '');
@@ -116,7 +118,8 @@ export function AdjustForm({
       onSubmit={(e) => void save(e)}
       className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-5 sm:p-6"
     >
-      <h2 className="text-xl font-extrabold text-ink">Salió sin venderse</h2>
+      <h2 className="text-xl font-extrabold text-ink">Casa o merma</h2>
+      <p className="mt-1 text-sm text-ink-muted">Producto que salió sin venderse.</p>
 
       <div className="mt-4 space-y-5">
         <FieldGroup label="¿Qué pasó?" hint={REASONS.find((r) => r.value === reason)?.help}>

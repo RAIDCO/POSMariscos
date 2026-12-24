@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import { formatSaleTicketText } from '../../../application/ticket-format';
 import type { CartDto, SaleDto } from '../../../application/types';
 import { formatMxn } from '../../../domain/format';
 import { posClient } from '../../api';
+import { copyText } from '../../components/copy-text';
 import type { Notify } from '../../components/layout/navigation-types';
 import { Button, Field, PinInput } from '../../components/ui/controls';
 import { Modal, ModalActions } from '../../components/ui/Modal';
@@ -16,7 +16,6 @@ export function SaleModal({
   sale,
   activeCart,
   workerId,
-  business,
   onSwitchToSales,
   onClose,
   onRefresh,
@@ -25,7 +24,6 @@ export function SaleModal({
   sale: SaleDto;
   activeCart: CartDto | undefined;
   workerId: string;
-  business: BusinessProfileDto;
   onSwitchToSales: () => void;
   onClose: () => void;
   onRefresh: () => Promise<void>;
@@ -34,7 +32,7 @@ export function SaleModal({
   const [step, setStep] = useState<Step>('view');
   const [reason, setReason] = useState('');
   const [pin, setPin] = useState('');
-  const ticket = formatSaleTicketText(sale, business);
+  const ticket = formatSaleTicketText(sale);
   const cartBusy = step === 'fix' && (activeCart?.items.length ?? 0) > 0;
 
   const confirm = async (e: React.FormEvent) => {
@@ -121,16 +119,7 @@ export function SaleModal({
         <TicketPreview text={ticket} />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button
-          onClick={() => {
-            void navigator.clipboard
-              .writeText(ticket)
-              .then(() => onNotify('Ticket copiado. Pégalo en WhatsApp.'))
-              .catch(() => onNotify('No se pudo copiar el ticket.', 'error'));
-          }}
-        >
-          Copiar para WhatsApp
-        </Button>
+        <Button onClick={() => copyText(ticket, 'Ticket', onNotify)}>Copiar para WhatsApp</Button>
         <Button
           onClick={() => {
             void posClient

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import type { ProductDto } from '../../../application/types';
-import { formatQty } from '../../../domain/format';
 import { Modal } from '../ui/Modal';
 import { ProductPicture } from './ProductPicture';
 import { searchProducts } from './product-search';
+import { stockLine } from './readiness';
 
 /** Choose a product by its picture instead of from a long list. */
 export function ProductPicker({
@@ -43,7 +43,7 @@ export function ProductPicker({
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold text-ink">{product.name}</span>
               <span className="block text-[13px] text-ink-muted">
-                Hay {formatQty(product.stockMilli, product.baseUnit)}
+                {stockLine(product)}
                 {!compact && product.fridgeName ? ` en ${product.fridgeName}` : ''}
               </span>
             </span>
@@ -86,9 +86,7 @@ export function ProductPicker({
                 >
                   <ProductPicture product={p} />
                   <span className="text-sm leading-tight font-bold text-ink">{p.name}</span>
-                  <span className="text-[13px] text-ink-muted">
-                    Hay {formatQty(p.stockMilli, p.baseUnit)}
-                  </span>
+                  <span className="text-[13px] text-ink-muted">{stockLine(p)}</span>
                 </button>
               </li>
             ))}

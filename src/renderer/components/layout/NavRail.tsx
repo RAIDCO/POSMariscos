@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloudOff, CloudUpload } from 'lucide-react';
+import { Cloud, CloudAlert, CloudUpload } from 'lucide-react';
 import { LineArt, type LineArtId } from '../art/LineArt';
 import { Logo } from '../ui/Logo';
 import type { MainTab } from './navigation-types';
@@ -68,22 +68,24 @@ export function NavRail({
         })}
       </nav>
 
-      <button
-        type="button"
-        onClick={onOpenCloud}
-        className="mx-2.5 mb-3 hidden flex-col items-center gap-0.5 rounded-xl py-2 text-[12px] leading-tight font-bold text-fondo-text hover:bg-white/8 hover:text-white md:flex"
-      >
-        {cloudConfigured ? (
-          <CloudUpload className={`h-5 w-5 ${cloudError ? 'text-[#f5ca5c]' : 'text-[#7fd6ab]'}`} />
-        ) : (
-          <CloudOff className="h-5 w-5" />
-        )}
-        {!cloudConfigured
-          ? 'Sin nube'
-          : pendingUploads === 0
-            ? 'Al día'
-            : `${pendingUploads} por subir`}
-      </button>
+      {/* Nothing to see until the cloud is set up; then, whether today's sales are safe up there. */}
+      {cloudConfigured && (
+        <button
+          type="button"
+          onClick={onOpenCloud}
+          title="Copia en internet"
+          className="mx-2.5 mb-3 hidden flex-col items-center gap-0.5 rounded-xl py-2 text-center text-[12px] leading-tight font-bold text-fondo-text hover:bg-white/8 hover:text-white md:flex"
+        >
+          {cloudError ? (
+            <CloudAlert className="h-5 w-5 text-[#f5ca5c]" />
+          ) : pendingUploads === 0 ? (
+            <Cloud className="h-5 w-5 text-[#7fd6ab]" />
+          ) : (
+            <CloudUpload className="h-5 w-5 text-[#7fd6ab]" />
+          )}
+          {cloudError ? 'Sin subir' : pendingUploads === 0 ? 'Todo arriba' : 'Subiendo…'}
+        </button>
+      )}
     </aside>
   );
 }

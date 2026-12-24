@@ -8,6 +8,7 @@ import {
   resolveDefaultDbPaths,
   type PosRuntime,
 } from './src/main/dispatcher';
+import { startAutoBackup } from './src/main/auto-backup';
 import { startAutoSync } from './src/main/auto-sync';
 import { loadPublicCloudEnv } from './src/main/dev-env';
 
@@ -38,6 +39,7 @@ function posSqliteDevPlugin(): Plugin {
             const { dbPath, backupDir } = resolveDefaultDbPaths(process.cwd());
             runtime = createPosRuntime(dbPath, backupDir);
             startAutoSync(runtime);
+            startAutoBackup(runtime, backupDir);
           }
 
           let body = '';

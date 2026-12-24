@@ -1,10 +1,5 @@
 import type { StoreRepositoryPort } from '../../application/ports';
-import type {
-  BusinessProfileDto,
-  DemoDataStatusDto,
-  FridgeDto,
-  StockMovementDto,
-} from '../../application/store-types';
+import type { DemoDataStatusDto, FridgeDto, StockMovementDto } from '../../application/store-types';
 import type { PrepareProductInput } from '../../application/types';
 import type { DbContext } from './repos/outbox-audit-helper';
 import { prepareProduct } from './repos/prepare-product-repo';
@@ -40,12 +35,6 @@ export class SqliteStoreRepository implements StoreRepositoryPort {
   }
   archiveWorker(workerId: string, nowIso: string): void {
     storeRepo.archiveWorker(this.ctx, workerId, nowIso);
-  }
-  getBusinessProfile(): BusinessProfileDto {
-    return storeRepo.getBusinessProfile(this.ctx);
-  }
-  saveBusinessProfile(profile: BusinessProfileDto, nowIso: string): BusinessProfileDto {
-    return storeRepo.saveBusinessProfile(this.ctx, profile, nowIso);
   }
   listStockMovements(limit: number): StockMovementDto[] {
     return storeRepo.listStockMovements(this.ctx, limit);

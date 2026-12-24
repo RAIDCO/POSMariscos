@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { ProductDto, ReceivePurchaseLineInput, SupplierDto } from '../../../application/types';
 import { formatMxn, formatQty, parsePesosToCents, parseQtyToMilli } from '../../../domain/format';
-import { divRoundHalfUp, lineTotal, MILLI_PER_UNIT } from '../../../domain/money';
+import { divRoundHalfUp, lineTotal, MAX_QTY_MILLI, MILLI_PER_UNIT } from '../../../domain/money';
 import { posClient } from '../../api';
 import { ScaleCaptureBar } from '../../components/hardware/ScaleReadout';
 import type { Notify } from '../../components/layout/navigation-types';
@@ -61,12 +61,11 @@ export function PurchaseForm({
   const unit = product?.baseUnit === 'kg' ? 'kg' : 'pza';
 
   const typedQty = attempt(() => parseQtyToMilli(qty));
-  const qtyMilli =
-    typedQty === null
-      ? null
-      : byPackage
-        ? Math.round((typedQty / MILLI_PER_UNIT) * (pres.qtyMilli ?? 0))
-        : typedQty;
+  const pieces =
+    byPackage && typedQty !== null
+      ? Math.round((typedQty / MILLI_PER_UNIT) * (pres.qtyMilli ?? 0))
+      : typedQty;
+  const qtyMilli = pieces !== null && pieces <= MAX_QTY_MILLI ? pieces : null;
   const lastCost = product?.latestCostPerUnitCents ?? null;
   const typedCost = cost.trim()
     ? attempt(() => parsePesosToCents(cost.replace(/[$,\s]/g, '')))

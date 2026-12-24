@@ -2,18 +2,21 @@ import React, { useState } from 'react';
 import type { HealthStatusDto } from '../../../application/types';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
-import { Button, Field, Panel, PinInput } from '../../components/ui/controls';
+import { Button, Field, Panel } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { formatWhen } from '../../format-time';
+import { Trouble } from './DeviceCard';
 
-type Task = 'save' | 'test' | 'sync' | 'backup';
+type Task = 'save' | 'sync';
 
 export function CloudView({
+  pin,
   health,
   workerId,
   onRefresh,
   onNotify,
 }: {
+  pin: string;
   health: HealthStatusDto;
   workerId: string;
   onRefresh: () => Promise<void>;
@@ -50,36 +53,13 @@ export function CloudView({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Panel className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
-        <div>
-          <h2 className="text-lg font-extrabold text-ink">Copia en esta computadora</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            {health.lastBackupAt
-              ? `La última se hizo ${formatWhen(health.lastBackupAt)}.`
-              : 'Todavía no se ha hecho ninguna.'}
-          </p>
-        </div>
-        <Button
-          disabled={busy !== null}
-          onClick={() =>
-            void run('backup', async () => {
-              const { backupPath } = await posClient.createBackup();
-              await onRefresh();
-              onNotify(`Respaldo guardado en ${backupPath}`);
-            })
-          }
-        >
-          {busy === 'backup' ? 'Respaldando…' : 'Hacer una copia'}
-        </Button>
-      </Panel>
-
       <Panel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-extrabold text-ink">Copia en la nube</h2>
+            <h2 className="text-lg font-extrabold text-ink">Copia en internet</h2>
             <p className="mt-1 max-w-lg text-sm text-ink-muted">
-              La tienda vende igual sin internet. Cuando hay, sube una copia a Supabase cada minuto
-              para verla desde otro lugar o recuperarla.
+              La tienda vende igual sin internet. Cuando hay, sube una copia cada minuto para verla
+              desde otro lugar o recuperarla.
             </p>
           </div>
           {configured && (
@@ -110,6 +90,7 @@ export function CloudView({
 
         {editing ? (
           <CloudForm
+            pin={pin}
             health={health}
             workerId={workerId}
             busy={busy}
@@ -124,11 +105,11 @@ export function CloudView({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-sm text-ink-muted">
             <span className="min-w-0 break-all">
               {configured
-                ? `${cloud?.supabaseUrl}, ${cloud?.email}`
-                : 'Sin nube por ahora. Todo se guarda en esta computadora.'}
+                ? `Con la cuenta ${cloud?.email}`
+                : 'Todavía no está conectada. Todo se guarda en esta computadora.'}
             </span>
             <Button onClick={() => setEditing(true)}>
-              {configured ? 'Cambiar datos' : 'Conectar la nube'}
+              {configured ? 'Cambiar de cuenta' : 'Conectar'}
             </Button>
           </div>
         )}
@@ -138,6 +119,7 @@ export function CloudView({
 }
 
 function CloudForm({
+  pin,
   health,
   workerId,
   busy,
@@ -145,6 +127,7 @@ function CloudForm({
   onSaved,
   onNotify,
 }: {
+  pin: string;
   health: HealthStatusDto;
   workerId: string;
   busy: Task | null;
@@ -157,7 +140,6 @@ function CloudForm({
   const [key, setKey] = useState('');
   const [email, setEmail] = useState(cloud?.email ?? '');
   const [password, setPassword] = useState('');
-  const [pin, setPin] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
   const save = (e: React.FormEvent) => {
@@ -173,7 +155,7 @@ function CloudForm({
         pin,
       });
       if (!url.trim()) {
-        onNotify('Nube desconectada. Todo sigue guardado en esta computadora.');
+        onNotify('Ya no se sube nada a internet. Todo sigue guardado en esta computadora.');
         await onSaved();
         return;
       }
@@ -188,8 +170,8 @@ function CloudForm({
     });
   };
 
-  return (
-    <form onSubmit={save} className="mt-5 space-y-4 border-t border-line pt-5">
+  const project = (
+    <>
       <Field
         label="Dirección del proyecto"
         hint="En Supabase: Project Settings, Data API, Project URL."
@@ -217,6 +199,14 @@ function CloudForm({
           className="field-control"
         />
       </Field>
+    </>
+  );
+  // The installer brings the address and the key, so usually only the account is missing.
+  const hasProject = Boolean(cloud?.supabaseUrl && cloud.maskedApiKey);
+
+  return (
+    <form onSubmit={save} className="mt-5 space-y-4 border-t border-line pt-5">
+      {!hasProject && project}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Correo de la cuenta de la tienda"
@@ -244,14 +234,14 @@ function CloudForm({
       {problem && (
         <p className="rounded-xl bg-chile-wash px-4 py-3 text-sm font-bold text-chile">{problem}</p>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <Field label="PIN del encargado">
-          <PinInput value={pin} onChange={setPin} />
-        </Field>
-        <Button type="submit" variant="primary" disabled={busy !== null || !pin.trim()}>
-          {busy === 'save' ? 'Probando…' : 'Guardar y probar'}
-        </Button>
-      </div>
+      <Button type="submit" variant="primary" disabled={busy !== null}>
+        {busy === 'save' ? 'Probando…' : 'Guardar y probar'}
+      </Button>
+      {hasProject && (
+        <Trouble title="Cambiar de proyecto de Supabase">
+          <div className="space-y-4">{project}</div>
+        </Trouble>
+      )}
     </form>
   );
 }

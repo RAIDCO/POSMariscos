@@ -10,16 +10,14 @@ export type InventorySubTab = SubTabOf<'inventory'>;
 export type FiadoSubTab = SubTabOf<'fiado'>;
 export type OrdersSubTab = SubTabOf<'orders'>;
 export type CashSubTab = SubTabOf<'cash'>;
-export type SettingsSubTab = SubTabOf<'settings'>;
 
-/** Where the user is. Each section remembers its own sub tab. */
+/** Where the user is. Each section with several views remembers the last one. */
 export interface NavigationState {
   tab: MainTab;
   inventory: InventorySubTab;
   fiado: FiadoSubTab;
   orders: OrdersSubTab;
   cash: CashSubTab;
-  settings: SettingsSubTab;
 }
 
 export const INITIAL_NAVIGATION: NavigationState = {
@@ -28,11 +26,10 @@ export const INITIAL_NAVIGATION: NavigationState = {
   fiado: 'accounts',
   orders: 'list',
   cash: 'cut',
-  settings: 'hardware',
 };
 
 export function toScreenContext(nav: NavigationState): ActivePosScreenContext {
-  if (nav.tab === 'sales') return { tab: 'sales' };
+  if (nav.tab === 'sales' || nav.tab === 'settings') return { tab: nav.tab };
   return { tab: nav.tab, subTab: nav[nav.tab] } as ActivePosScreenContext;
 }
 

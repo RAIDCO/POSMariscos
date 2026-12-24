@@ -105,3 +105,20 @@
   5. **Las fotos viven en su propia tabla** (400 x 400, unos 20 KB) y no suben a la nube: cada cambio de un producto sube completo y la foto viajaría otra vez. Sí van en los respaldos de la computadora.
   6. **Permisos:** la ventana puede usar la cámara, no el micrófono.
   7. **Empezar de cero** quita solo los productos de ejemplo. Los de la tienda se quedan y se vuelven a contar.
+
+## 2026-12-23 — ADR-18: Ajustes solo con lo que se usa
+- **Contexto:** Es una sola tienda. Quien atiende no necesita cambiar el ticket, la nube ni el ancho del papel, y verlo confunde.
+- **Decisión:**
+  1. **Ajustes** enseña si los aparatos están conectados y quién atiende. Lo que se hace una vez está en **Instalación**, detrás del PIN.
+  2. **Los datos de la tienda** (nombre, dirección, teléfono, despedida) están en `src/domain/shop.ts`. Ya no hay pantalla para editarlos.
+  3. **Siempre igual, sin preguntar:** el cajón se abre al cobrar en efectivo y el lector está prendido y suena.
+  4. **Copia diaria sola** (`src/main/auto-backup.ts`), las últimas 30. Se quitó el botón de hacer una copia.
+  5. **Corregir saldo** pregunta si debe menos o debe más, en vez de pedir un signo.
+
+## 2026-12-23 — ADR-19: Pruebas al azar
+- **Contexto:** Un código de barras leído en el cuadro del peso (13 dígitos) rompía la cuenta del total y dejaba la ventana en blanco.
+- **Decisión:**
+  1. **Límites:** una línea llega a 9,999.999 y un importe a $999,999.99 (`src/domain/money.ts`), al escribir y al guardar. Con eso cantidad por precio siempre cabe en un entero.
+  2. **Si una pantalla se rompe** aparece un aviso con el botón *Seguir*, y el menú sigue funcionando.
+  3. **Existencias antes de cobrar:** se avisa al tocar *Cobrar*, no cuando el cliente ya pagó.
+  4. `tests/random-days.test.ts` hace días de tienda al azar y revisa las cuentas después de cada paso. `RANDOM_DAYS=200` hace muchos más.

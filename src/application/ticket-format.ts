@@ -1,6 +1,6 @@
 import { formatMxn, formatQty } from '../domain/format';
 import type { PaymentMethod } from '../domain/pricing';
-import type { BusinessProfileDto } from './store-types';
+import { SHOP } from '../domain/shop';
 import type { CashCutDto, SaleDto } from './types';
 
 /** One ticket, three outputs: paper (ESC/POS), the preview on screen, and the text for WhatsApp. */
@@ -11,13 +11,6 @@ export type TicketLine =
 
 /** Characters per line of a ticket printer's normal font. */
 export const TICKET_COLUMNS: Record<58 | 80, number> = { 58: 32, 80: 48 };
-
-const FALLBACK_PROFILE: BusinessProfileDto = {
-  name: 'Mariscos',
-  phone: '',
-  address: '',
-  footer: '¡Gracias por su compra!',
-};
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: 'Efectivo',
@@ -34,19 +27,20 @@ function formatMxDateTime(iso: string): string {
   });
 }
 
-function headerLines(profile: BusinessProfileDto): TicketLine[] {
-  const lines: TicketLine[] = [{ kind: 'text', text: profile.name, align: 'center', big: true }];
-  if (profile.address) lines.push({ kind: 'text', text: profile.address, align: 'center' });
-  if (profile.phone) lines.push({ kind: 'text', text: `Tel. ${profile.phone}`, align: 'center' });
+function headerLines(): TicketLine[] {
+  const lines: TicketLine[] = [{ kind: 'text', text: SHOP.name, align: 'center', big: true }];
+  if (SHOP.address) lines.push({ kind: 'text', text: SHOP.address, align: 'center' });
+  if (SHOP.phone) lines.push({ kind: 'text', text: `Tel. ${SHOP.phone}`, align: 'center' });
   return lines;
 }
 
-export function buildSaleTicket(
-  sale: SaleDto,
-  profile: BusinessProfileDto = FALLBACK_PROFILE,
-): TicketLine[] {
-  const lines: TicketLine[] = [...headerLines(profile), { kind: 'rule' }];
-  lines.push({ kind: 'pair', left: `Folio ${sale.folio}`, right: formatMxDateTime(sale.createdAt) });
+export function buildSaleTicket(sale: SaleDto): TicketLine[] {
+  const lines: TicketLine[] = [...headerLines(), { kind: 'rule' }];
+  lines.push({
+    kind: 'pair',
+    left: `Folio ${sale.folio}`,
+    right: formatMxDateTime(sale.createdAt),
+  });
   lines.push({ kind: 'text', text: `Atendió: ${sale.workerName}` });
   if (sale.customerName) lines.push({ kind: 'text', text: `Cliente: ${sale.customerName}` });
   if (sale.priceList === 'wholesale') lines.push({ kind: 'text', text: 'Precio de mayoreo' });
@@ -70,16 +64,13 @@ export function buildSaleTicket(
   for (const p of sale.payments) {
     lines.push({ kind: 'pair', left: METHOD_LABEL[p.method], right: formatMxn(p.amountCents) });
   }
-  if (profile.footer) {
-    lines.push({ kind: 'rule' }, { kind: 'text', text: profile.footer, align: 'center' });
+  if (SHOP.footer) {
+    lines.push({ kind: 'rule' }, { kind: 'text', text: SHOP.footer, align: 'center' });
   }
   return lines;
 }
 
-export function buildCashCutTicket(
-  cut: CashCutDto,
-  profile: BusinessProfileDto = FALLBACK_PROFILE,
-): TicketLine[] {
+export function buildCashCutTicket(cut: CashCutDto): TicketLine[] {
   const pair = (left: string, cents: number): TicketLine => ({
     kind: 'pair',
     left,
@@ -89,7 +80,7 @@ export function buildCashCutTicket(
     cut.expectedCashCents - cut.openingCashCents - cut.cashInCents + cut.cashOutCents;
 
   const lines: TicketLine[] = [
-    ...headerLines(profile),
+    ...headerLines(),
     { kind: 'text', text: 'Corte de caja', align: 'center', bold: true },
     { kind: 'rule' },
     { kind: 'text', text: `Abrió: ${cut.workerName}` },
@@ -110,7 +101,7 @@ export function buildCashCutTicket(
   }
   lines.push({ kind: 'rule' });
   lines.push(pair('Transferencias', cut.expectedTransferCents));
-  lines.push(pair('Tarjeta/Terminal:', cut.expectedCardCents));
+  lines.push(pair('Tarjeta', cut.expectedCardCents));
 
   if (cut.movements.length > 0) {
     lines.push({ kind: 'rule' });
@@ -121,13 +112,9 @@ export function buildCashCutTicket(
   return lines;
 }
 
-export function buildTestTicket(
-  profile: BusinessProfileDto,
-  paperWidthMm: 58 | 80,
-  nowIso: string,
-): TicketLine[] {
+export function buildTestTicket(paperWidthMm: 58 | 80, nowIso: string): TicketLine[] {
   return [
-    ...headerLines(profile),
+    ...headerLines(),
     { kind: 'text', text: 'Ticket de prueba', align: 'center', bold: true },
     { kind: 'rule' },
     { kind: 'text', text: 'Acentos: á é í ó ú ñ Ñ ü ¿ ¡' },
@@ -184,10 +171,10 @@ export function renderTicketText(lines: readonly TicketLine[], columns = 32): st
     .join('\n');
 }
 
-export function formatSaleTicketText(sale: SaleDto, profile?: BusinessProfileDto): string {
-  return renderTicketText(buildSaleTicket(sale, profile));
+export function formatSaleTicketText(sale: SaleDto): string {
+  return renderTicketText(buildSaleTicket(sale));
 }
 
-export function formatCashCutTicketText(cut: CashCutDto, profile?: BusinessProfileDto): string {
-  return renderTicketText(buildCashCutTicket(cut, profile));
+export function formatCashCutTicketText(cut: CashCutDto): string {
+  return renderTicketText(buildCashCutTicket(cut));
 }

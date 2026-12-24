@@ -1,18 +1,13 @@
-/** The start-up screen lives in index.html, so it shows before the program has loaded. */
-const NAME_KEY = 'mariscos.nombre';
+import { SHOP } from '../domain/shop';
+
 /** Long enough to see the tide come in; after this the program never makes anybody wait. */
 const SHOW_MS = 1300;
 const LEAVE_MS = 280;
 
-/** Shows the shop's own name, remembered from the last time. */
+/** The start-up screen lives in index.html, so it shows before the program has loaded. */
 export function nameSplash(): void {
-  const name = localStorage.getItem(NAME_KEY);
   const el = document.getElementById('splash-name');
-  if (name && el) el.textContent = name;
-}
-
-export function rememberShopName(name: string): void {
-  localStorage.setItem(NAME_KEY, name);
+  if (el) el.textContent = SHOP.name;
 }
 
 /** Called when there is something to show underneath. Calling it again does nothing. */

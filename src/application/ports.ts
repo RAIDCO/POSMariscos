@@ -1,13 +1,7 @@
 import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
-import type {
-  BusinessProfileDto,
-  DateRangeInput,
-  DemoDataStatusDto,
-  FridgeDto,
-  StockMovementDto,
-} from './store-types';
+import type { DateRangeInput, DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
@@ -60,7 +54,6 @@ export interface ReceiptPrinterPort {
   printCashCut(cut: CashCutDto): Promise<PrintResultDto>;
   printTestTicket?(terminalName: string): Promise<PrintResultDto>;
   openCashDrawer?(): Promise<PrintResultDto>;
-  setBusinessProfile?(profile: BusinessProfileDto): void;
   getConfig?(): PrinterConfigDto;
   configure?(config: PrinterConfigDto): void;
   listPrinters?(): Promise<SystemPrinterDto[]>;
@@ -227,8 +220,6 @@ export interface StoreRepositoryPort {
   prepareProduct(input: PrepareProductInput, nowIso: string): void;
   renameWorker(workerId: string, name: string, nowIso: string): void;
   archiveWorker(workerId: string, nowIso: string): void;
-  getBusinessProfile(): BusinessProfileDto;
-  saveBusinessProfile(profile: BusinessProfileDto, nowIso: string): BusinessProfileDto;
   listStockMovements(limit: number): StockMovementDto[];
   getDemoDataStatus(): DemoDataStatusDto;
   clearDemoData(): void;

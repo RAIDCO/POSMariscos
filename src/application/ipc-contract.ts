@@ -6,13 +6,7 @@ import type {
   SerialPortInfoDto,
   SystemPrinterDto,
 } from './hardware-types';
-import type {
-  BusinessProfileDto,
-  DateRangeInput,
-  DemoDataStatusDto,
-  FridgeDto,
-  StockMovementDto,
-} from './store-types';
+import type { DateRangeInput, DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
@@ -57,7 +51,6 @@ export interface PosBootstrapData {
   auditLogs: AuditLogDto[];
   fridges: FridgeDto[];
   stockMovements: StockMovementDto[];
-  business: BusinessProfileDto;
   demoData: DemoDataStatusDto;
 }
 
@@ -161,12 +154,12 @@ export interface PosApi {
   getProfitReport(pin: string, workerId: string, range: DateRangeInput): Promise<ProfitReportDto>;
 
   // Operations, Backup & Sync
-  createBackup(): Promise<{ backupPath: string; createdAt: string }>;
   syncPendingOutbox(): Promise<SyncResultDto>;
   configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto>;
   testCloudConnection(): Promise<CloudConnectionTestResultDto>;
   changeManagerPin(currentPin: string, newPin: string): Promise<boolean>;
-  saveBusinessProfile(profile: BusinessProfileDto): Promise<BusinessProfileDto>;
+  /** Fails unless it is the manager's PIN. */
+  openSetup(pin: string): Promise<void>;
   clearDemoData(workerId: string, pin: string): Promise<{ backupPath: string }>;
 
   // Hardware: Thermal Printer & Electron Serial Picker

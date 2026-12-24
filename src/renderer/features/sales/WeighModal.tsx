@@ -73,7 +73,8 @@ export function WeighModal({
   const unit = isKg ? 'kg' : 'pza';
 
   const type = (value: string) => {
-    setTyped(value);
+    // The same weight as the scale is still the scale's, for example after a stray scan.
+    setTyped(scaleOn && value !== '' && value === formatKg(scale.netMilli) ? null : value);
     setFresh(false);
   };
   const submit = (e: React.FormEvent) => {

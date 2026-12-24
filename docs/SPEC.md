@@ -5,7 +5,7 @@
 - Local DB: SQLite (`better-sqlite3`, WAL, `PRAGMA foreign_keys=ON` on every connection) — source of truth per terminal
 - Cloud: Supabase (Postgres) — backup, owner dashboard, future multi-business
 - Sync: outbox table + background worker (PowerSync if it gets complicated)
-- Hardware: barcode scanner (keyboard mode), ESC/POS ticket printer, cash drawer through the printer, serial scale. Each one is connected and tested in Ajustes, Equipo. Card terminal later.
+- Hardware: barcode scanner (keyboard mode), ESC/POS ticket printer, cash drawer through the printer, serial scale. Each one is connected and tested in Ajustes (one-time choices in Ajustes, Instalación). Card terminal later.
 
 ## Out of scope (v1)
 Invoicing (CFDI), card terminal integration, multiple wholesale tiers.

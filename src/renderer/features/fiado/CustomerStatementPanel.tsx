@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import type { CustomerDto, FiadoLedgerEntryDto, WorkerDto } from '../../../application/types';
 import { formatMxn, formatQty, parsePesosToCents } from '../../../domain/format';
 import { posClient } from '../../api';
-import { Button, Field, PinInput, SegmentedControl } from '../../components/ui/controls';
+import type { Notify } from '../../components/layout/navigation-types';
+import { Button, Field, SegmentedControl } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { formatDateTime } from '../../format-time';
+import { BalanceFix } from './BalanceFix';
 
 interface CustomerStatementPanelProps {
   customer: CustomerDto;
@@ -12,13 +14,13 @@ interface CustomerStatementPanelProps {
   onEdit: () => void;
   workers: WorkerDto[];
   onRefreshLedger: () => Promise<void>;
-  onNotify: (msg: string, kind?: 'success' | 'error') => void;
+  onNotify: Notify;
 }
 
 const KIND_LABEL: Record<FiadoLedgerEntryDto['kind'], string> = {
   charge: 'Compra a fiado',
   payment: 'Abono',
-  adjustment: 'Ajuste o cancelación',
+  adjustment: 'Corrección o cancelación',
 };
 
 export function CustomerStatementPanel({
@@ -32,9 +34,6 @@ export function CustomerStatementPanel({
   const [payAmount, setPayAmount] = useState<string>('');
   const [payMethod, setPayMethod] = useState<'cash' | 'transfer'>('cash');
   const [showAdjust, setShowAdjust] = useState(false);
-  const [adjDelta, setAdjDelta] = useState<string>('');
-  const [adjReason, setAdjReason] = useState<string>('');
-  const [adjPin, setAdjPin] = useState<string>('');
   const owes = customer.fiadoBalanceCents > 0;
 
   const handlePayment = async (e: React.FormEvent) => {
@@ -45,31 +44,6 @@ export function CustomerStatementPanel({
       setPayAmount('');
       await onRefreshLedger();
       onNotify(`Abono de ${formatMxn(cents)} registrado para ${customer.name}`);
-    } catch (err) {
-      onNotify(errorMessage(err), 'error');
-    }
-  };
-
-  const handleAdjust = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const raw = adjDelta.trim();
-      const negative = raw.startsWith('-');
-      const cents =
-        parsePesosToCents(raw.replace(/^[+-]/, '').replace(/[$,]/g, '')) * (negative ? -1 : 1);
-      await posClient.adjustFiadoBalance(
-        customer.id,
-        cents,
-        adjReason.trim() || 'Ajuste manual',
-        workers[0]?.id ?? 'worker',
-        adjPin,
-      );
-      setAdjDelta('');
-      setAdjReason('');
-      setAdjPin('');
-      setShowAdjust(false);
-      await onRefreshLedger();
-      onNotify('Saldo ajustado');
     } catch (err) {
       onNotify(errorMessage(err), 'error');
     }
@@ -152,37 +126,15 @@ export function CustomerStatementPanel({
         </div>
 
         {showAdjust && (
-          <form
-            onSubmit={(e) => void handleAdjust(e)}
-            className="flex flex-wrap items-end gap-3 border-b border-line bg-hielo px-5 py-4"
-          >
-            <Field label="Monto" hint="Usa - para descontar." className="w-36">
-              <input
-                type="text"
-                required
-                value={adjDelta}
-                onChange={(e) => setAdjDelta(e.target.value)}
-                placeholder="-50.00"
-                className="field-control"
-              />
-            </Field>
-            <Field label="Motivo" className="min-w-48 flex-1">
-              <input
-                type="text"
-                required
-                value={adjReason}
-                onChange={(e) => setAdjReason(e.target.value)}
-                placeholder="Descuento acordado"
-                className="field-control"
-              />
-            </Field>
-            <Field label="PIN del encargado" className="w-32">
-              <PinInput value={adjPin} onChange={setAdjPin} required />
-            </Field>
-            <Button type="submit" variant="primary">
-              Ajustar
-            </Button>
-          </form>
+          <BalanceFix
+            customer={customer}
+            workerId={workers[0]?.id ?? ''}
+            onDone={async () => {
+              setShowAdjust(false);
+              await onRefreshLedger();
+            }}
+            onNotify={onNotify}
+          />
         )}
 
         {ledger.length === 0 ? (

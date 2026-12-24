@@ -109,12 +109,15 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     expect(isScaleActiveInScreen({ tab: 'sales' })).toBe(true);
     expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'purchase' })).toBe(true);
     expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'adjust' })).toBe(true);
+    // "¿Cuánto hay?" opens from the product's card.
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'fridges' })).toBe(true);
     expect(isScaleActiveInScreen({ tab: 'orders', subTab: 'new_order' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'settings', subTab: 'hardware' })).toBe(true);
+    expect(isScaleActiveInScreen({ tab: 'settings' })).toBe(true);
 
     expect(isScaleActiveInScreen({ tab: 'fiado', subTab: 'accounts' })).toBe(false);
     expect(isScaleActiveInScreen({ tab: 'cash', subTab: 'cut' })).toBe(false);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' })).toBe(false);
+    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'prices' })).toBe(false);
   });
 
   it('routes each scan according to the open screen', () => {
@@ -129,7 +132,7 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     expect(action({ tab: 'inventory', subTab: 'product' })).toBe('FILL_NEW_PRODUCT_BARCODE');
     expect(action({ tab: 'inventory', subTab: 'fridges' })).toBe('OPEN_PRODUCT');
     expect(action({ tab: 'orders', subTab: 'new_order' })).toBe('ADD_TO_NEW_ORDER');
-    expect(action({ tab: 'settings', subTab: 'hardware' })).toBe('TEST_SCANNER');
+    expect(action({ tab: 'settings' })).toBe('TEST_SCANNER');
     expect(action({ tab: 'cash', subTab: 'cut' })).toBe('IGNORE');
   });
 });
@@ -213,10 +216,10 @@ describe('Ticket printer', () => {
       printText: async (_text, config) => void jobs.push(`driver:${config.deviceName}`),
       sendRaw: async (data, name) => void jobs.push(`raw:${name}:${data.length > 10 ? 'ticket' : 'x'}`),
     });
-    printer.configure({ deviceName: 'POS-80', paperWidthMm: 80, openCashDrawer: true });
+    printer.configure({ deviceName: 'POS-80', paperWidthMm: 80 });
     expect(await printer.printSaleReceipt(sampleSale)).toEqual({ printed: true });
     expect(await printer.openCashDrawer()).toEqual({ printed: true });
-    printer.configure({ deviceName: 'Microsoft Print to PDF', paperWidthMm: 80, openCashDrawer: true });
+    printer.configure({ deviceName: 'Microsoft Print to PDF', paperWidthMm: 80 });
     expect(await printer.printSaleReceipt(sampleSale)).toEqual({ printed: true });
     expect((await printer.openCashDrawer()).printed).toBe(false);
     expect(jobs).toEqual(['raw:POS-80:ticket', 'raw:POS-80:ticket', 'driver:Microsoft Print to PDF']);

@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import type { PosService } from '../application/pos-service';
 import type { StoreService } from '../application/store-service';
-import {
-  businessProfileSchema,
-  cashMovementSchema,
-  fridgeSchema,
-  prepareProductSchema,
-} from './rpc-schemas';
+import { cashMovementSchema, fridgeSchema, prepareProductSchema } from './rpc-schemas';
 
 const id = z.string().min(1);
 const workerName = z.string().trim().min(1).max(60);
@@ -52,9 +47,10 @@ export const storeRpcMethods: Record<string, Handler> = {
     store.archiveWorker(workerId);
     return null;
   },
-  saveBusinessProfile: ({ store }, args) => {
-    const [profile] = z.tuple([businessProfileSchema]).parse(args);
-    return store.saveBusinessProfile(profile);
+  openSetup: ({ store }, args) => {
+    const [pin] = z.tuple([id]).parse(args);
+    store.openSetup(pin);
+    return null;
   },
   clearDemoData: ({ store }, args) => {
     const [workerId, pin] = z.tuple([id, id]).parse(args);

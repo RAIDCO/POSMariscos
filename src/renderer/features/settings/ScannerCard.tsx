@@ -13,7 +13,7 @@ export function ScannerCard({
   products: ProductDto[];
   onRegisterBarcode: (barcode: string) => void;
 }): React.JSX.Element {
-  const { lastScan, settings, updateSettings, simulateScan } = useHardware();
+  const { lastScan, simulateScan } = useHardware();
   const match = lastScan ? findByBarcode(products, lastScan.code) : null;
   const samples = products
     .flatMap((p) =>
@@ -28,8 +28,8 @@ export function ScannerCard({
     <DeviceCard
       device="scanner"
       title="Lector de códigos"
-      status={settings.scannerEnabled ? 'Escuchando' : 'Apagado'}
-      statusTone={settings.scannerEnabled ? 'text-limon' : undefined}
+      status="Escuchando"
+      statusTone="text-limon"
     >
       <div className="rounded-xl bg-hielo px-5 py-4" aria-live="polite">
         {lastScan ? (
@@ -79,27 +79,6 @@ export function ScannerCard({
           </div>
         </FieldGroup>
       )}
-
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={settings.scannerEnabled}
-            onChange={(e) => updateSettings({ scannerEnabled: e.target.checked })}
-            className="h-5 w-5 accent-pino"
-          />
-          Usar el lector
-        </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={settings.scannerBeep}
-            onChange={(e) => updateSettings({ scannerBeep: e.target.checked })}
-            className="h-5 w-5 accent-pino"
-          />
-          Sonar al leer
-        </label>
-      </div>
 
       <Trouble title="¿No aparece el código?">
         <ul className="list-disc space-y-1 pl-5">

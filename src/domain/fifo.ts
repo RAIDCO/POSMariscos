@@ -19,8 +19,11 @@ export class InsufficientStockError extends Error {
   constructor(
     public readonly requestedMilli: Milli,
     public readonly availableMilli: Milli,
+    productName?: string | undefined,
   ) {
-    super(`Insufficient stock: requested ${requestedMilli}, available ${availableMilli}`);
+    super(
+      `Insufficient stock${productName ? ` of "${productName}"` : ''}: requested ${requestedMilli}, available ${availableMilli}`,
+    );
     this.name = 'InsufficientStockError';
   }
 }
@@ -29,7 +32,11 @@ export class InsufficientStockError extends Error {
  * FIFO: consume the oldest batches first. Pure; does not mutate input.
  * Throws InsufficientStockError if stock is not enough (INV-01).
  */
-export function allocateFifo(batches: readonly Batch[], qtyMilli: Milli): Allocation[] {
+export function allocateFifo(
+  batches: readonly Batch[],
+  qtyMilli: Milli,
+  productName?: string | undefined,
+): Allocation[] {
   assertInt(qtyMilli, 'qtyMilli');
   if (qtyMilli <= 0) throw new RangeError('qtyMilli must be > 0');
 
@@ -42,7 +49,7 @@ export function allocateFifo(batches: readonly Batch[], qtyMilli: Milli): Alloca
     );
 
   const available = ordered.reduce((sum, b) => sum + b.remainingQtyMilli, 0);
-  if (available < qtyMilli) throw new InsufficientStockError(qtyMilli, available);
+  if (available < qtyMilli) throw new InsufficientStockError(qtyMilli, available, productName);
 
   const result: Allocation[] = [];
   let left = qtyMilli;

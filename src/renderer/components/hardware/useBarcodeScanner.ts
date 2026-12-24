@@ -31,14 +31,13 @@ function writeValue(el: Editable, value: string): void {
  * typed over a text box (a price, a note), that box gets back what it had. A box marked with
  * `data-scan-field` is meant to hold a code, so it keeps the code and nothing else happens.
  */
-export function useBarcodeScanner(enabled: boolean, onScan: (scan: ScanInfo) => void): void {
+export function useBarcodeScanner(onScan: (scan: ScanInfo) => void): void {
   const onScanRef = useRef(onScan);
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
 
   useEffect(() => {
-    if (!enabled) return;
     const detector = createScannerDetector();
     let field: { el: Editable; before: string } | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -83,5 +82,5 @@ export function useBarcodeScanner(enabled: boolean, onScan: (scan: ScanInfo) => 
       if (timer) clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [enabled]);
+  }, []);
 }

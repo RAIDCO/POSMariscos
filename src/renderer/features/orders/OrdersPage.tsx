@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Undo2, X } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import type { CartDto, CustomerDto, OrderDto, ProductDto } from '../../../application/types';
 import { formatQty } from '../../../domain/format';
 import { posClient } from '../../api';
@@ -7,7 +7,7 @@ import { LineArt } from '../../components/art/LineArt';
 import type { Notify, OrdersSubTab } from '../../components/layout/navigation-types';
 import { SectionBar } from '../../components/layout/SectionBar';
 import { Badge } from '../../components/ui/Badge';
-import { Button, EmptyState, IconButton } from '../../components/ui/controls';
+import { Button, EmptyState } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { calendarParts, formatCalendarDate } from '../../format-time';
 import { NewOrderForm } from './NewOrderForm';
@@ -158,23 +158,22 @@ export function OrdersPage({
           </Button>
         )}
         {isPending && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => void handleLoadToCart(order)}>
               Cobrar con {activeCart?.workerName ?? 'caja'}
             </Button>
-            <IconButton
-              label="Marcar entregado sin cobrar aquí"
+            <Button
+              title="Ya se cobró por otro lado"
               onClick={() => void closeOrder(order, 'completed', 'Pedido marcado como entregado')}
             >
-              <Check className="h-4 w-4" />
-            </IconButton>
-            <IconButton
-              label="Cancelar pedido"
-              tone="danger"
+              Ya se entregó
+            </Button>
+            <Button
+              variant="ghost"
               onClick={() => void closeOrder(order, 'cancelled', 'Pedido cancelado')}
             >
-              <X className="h-4 w-4" />
-            </IconButton>
+              Cancelar pedido
+            </Button>
           </div>
         )}
       </li>

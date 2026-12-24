@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { divRoundHalfUp, lineTotal } from '../src/domain/money';
+import { parsePesosToCents, parseQtyToMilli } from '../src/domain/format';
+import { divRoundHalfUp, lineTotal, MAX_CENTS, MAX_QTY_MILLI } from '../src/domain/money';
 import { allocateFifo, InsufficientStockError, type Batch } from '../src/domain/fifo';
 import { fiadoBalance, makeCharge, makePayment } from '../src/domain/fiado';
 import { paymentsCoverTotal, priceCart } from '../src/domain/pricing';
@@ -124,5 +125,17 @@ describe('pricing', () => {
       ),
     ).toBe(true);
     expect(paymentsCoverTotal([{ method: 'cash', amountCents: 14999 }], 15000)).toBe(false);
+  });
+});
+
+describe('a barcode is never a weight or a price', () => {
+  it('refuses thirteen digits wherever an amount is typed, and any allowed pair can be priced', () => {
+    for (const code of ['7501055300018', '750100000001', '10000', '9999999999999999999']) {
+      expect(() => parseQtyToMilli(code)).toThrow('Invalid quantity');
+    }
+    expect(() => parsePesosToCents('7501055300018')).toThrow('Invalid money amount');
+    expect(parseQtyToMilli('9999.999')).toBe(MAX_QTY_MILLI);
+    expect(parsePesosToCents('999999.99')).toBe(MAX_CENTS);
+    expect(Number.isSafeInteger(lineTotal(MAX_QTY_MILLI, MAX_CENTS))).toBe(true);
   });
 });

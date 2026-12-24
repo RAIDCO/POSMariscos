@@ -93,7 +93,7 @@ export function completeSaleTransaction(
         costTotalCents: b.cost_total_cents,
       }));
 
-      const allocations = allocateFifo(domainBatches, item.qtyMilli);
+      const allocations = allocateFifo(domainBatches, item.qtyMilli, item.productName);
 
       const saleItemId = ctx.idGen.nextId();
       ctx.db

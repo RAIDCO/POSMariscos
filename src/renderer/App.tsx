@@ -3,6 +3,7 @@ import type { PosBootstrapData } from '../application/ipc-contract';
 import { resolveBarcodeScanRouting } from '../domain/hardware';
 import { posClient } from './api';
 import { HardwareProvider } from './components/hardware/HardwareContext';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import {
   INITIAL_NAVIGATION,
   type NavigationState,
@@ -22,7 +23,7 @@ import { findByBarcode } from './features/sales/barcode-lookup';
 import { SalesPage } from './features/sales/SalesPage';
 import type { ScanRequest } from './features/sales/useBarcodeSale';
 import { SettingsPage } from './features/settings/SettingsPage';
-import { finishSplash, rememberShopName } from './splash';
+import { finishSplash } from './splash';
 
 export function App(): React.JSX.Element {
   const [data, setData] = useState<PosBootstrapData | null>(null);
@@ -47,6 +48,8 @@ export function App(): React.JSX.Element {
       const res = await posClient.bootstrap();
       setData(res);
       setLoadError(null);
+      // Something went well since then: the last problem is not in the way anymore.
+      setToast((prev) => (prev?.kind === 'error' ? null : prev));
       setActiveCartId((prev) =>
         prev && res.carts.some((c) => c.id === prev) ? prev : (res.carts[0]?.id ?? ''),
       );
@@ -60,17 +63,18 @@ export function App(): React.JSX.Element {
     void refresh();
   }, [refresh]);
 
-  const shopName = data?.business.name;
+  const opened = data !== null || loadError !== null;
   useEffect(() => {
-    if (shopName) rememberShopName(shopName);
-    if (shopName !== undefined || loadError) finishSplash();
-  }, [shopName, loadError]);
+    if (opened) finishSplash();
+  }, [opened]);
 
   /** Moving around by hand forgets whatever a scan had pointed at. */
   const go = useCallback((patch: Partial<NavigationState>) => {
     setInventoryFocus(null);
     setOrderScan(null);
     setSalesScan(null);
+    // What went wrong on the last screen does not matter on this one.
+    setToast((prev) => (prev?.kind === 'error' ? null : prev));
     setNav((prev) => ({ ...prev, ...patch }));
   }, []);
   const goToInventory = useCallback(
@@ -79,6 +83,7 @@ export function App(): React.JSX.Element {
         productId: '',
         openSheet: false,
         barcode: '',
+        fromSales: false,
         nonce: Date.now(),
         ...focus,
       });
@@ -132,7 +137,7 @@ export function App(): React.JSX.Element {
     [data, screenContext, nav.inventory, notify, goToInventory],
   );
 
-  const openHardwarePage = useCallback(() => go({ tab: 'settings', settings: 'hardware' }), [go]);
+  const openHardwarePage = useCallback(() => go({ tab: 'settings' }), [go]);
 
   if (!data) {
     return (
@@ -180,94 +185,95 @@ export function App(): React.JSX.Element {
           cloudConfigured={Boolean(cloud?.configured)}
           cloudError={Boolean(cloud?.lastSyncError)}
           pendingUploads={data.health.pendingOutboxCount}
-          onOpenCloud={() => go({ tab: 'settings', settings: 'cloud' })}
+          onOpenCloud={() => go({ tab: 'settings' })}
         />
 
         <main key={nav.tab} className="screen-enter min-h-0 min-w-0 flex-1 overflow-hidden">
-          {nav.tab === 'sales' && (
-            <SalesPage
-              carts={data.carts}
-              activeCartId={activeCart?.id ?? ''}
-              onSelectCart={setActiveCartId}
-              onCreateWorker={createWorker}
-              products={data.products}
-              categories={data.categories}
-              customers={data.customers}
-              printerStatus={data.health.printerStatus}
-              scanRequest={salesScan}
-              business={data.business}
-              cashOpen={data.activeCashCut !== null}
-              onOpenCash={() => go({ tab: 'cash', cash: 'cut' })}
-              onRestock={(productId) => goToInventory('purchase', { productId })}
-              onNewProduct={() => goToInventory('product')}
-              {...shared}
-            />
-          )}
-          {nav.tab === 'inventory' && (
-            <InventoryPage
-              subTab={nav.inventory}
-              onSelectSubTab={(inventory) => go({ inventory })}
-              focus={inventoryFocus}
-              products={data.products}
-              categories={data.categories}
-              suppliers={data.suppliers}
-              fridges={data.fridges}
-              movements={data.stockMovements}
-              workers={data.workers}
-              {...shared}
-            />
-          )}
-          {nav.tab === 'fiado' && (
-            <FiadoPage
-              subTab={nav.fiado}
-              onSelectSubTab={(fiado) => go({ fiado })}
-              customers={data.customers}
-              workers={data.workers}
-              {...shared}
-            />
-          )}
-          {nav.tab === 'orders' && (
-            <OrdersPage
-              subTab={nav.orders}
-              onSelectSubTab={(orders) => go({ orders })}
-              orders={data.orders}
-              customers={data.customers}
-              products={data.products}
-              activeCart={activeCart}
-              scannedProduct={orderScan}
-              onSwitchToSales={() => go({ tab: 'sales' })}
-              {...shared}
-            />
-          )}
-          {nav.tab === 'cash' && (
-            <CashPage
-              subTab={nav.cash}
-              onSelectSubTab={(cash) => go({ cash })}
-              activeCashCut={data.activeCashCut}
-              cashCuts={data.cashCuts}
-              sales={data.sales}
-              workers={data.workers}
-              activeCart={activeCart}
-              openAccounts={data.carts.filter((c) => c.items.length > 0).map((c) => c.workerName)}
-              business={data.business}
-              onSwitchToSales={() => go({ tab: 'sales' })}
-              {...shared}
-            />
-          )}
-          {nav.tab === 'settings' && (
-            <SettingsPage
-              subTab={nav.settings}
-              onSelectSubTab={(settings) => go({ settings })}
-              products={data.products}
-              workers={data.workers}
-              business={data.business}
-              demoData={data.demoData}
-              health={data.health}
-              auditLogs={data.auditLogs}
-              onRegisterBarcode={(barcode) => goToInventory('product', { barcode })}
-              {...shared}
-            />
-          )}
+          <ErrorBoundary resetKey={nav.tab} onContinue={refresh}>
+            {nav.tab === 'sales' && (
+              <SalesPage
+                carts={data.carts}
+                activeCartId={activeCart?.id ?? ''}
+                onSelectCart={setActiveCartId}
+                onCreateWorker={createWorker}
+                products={data.products}
+                categories={data.categories}
+                customers={data.customers}
+                printerStatus={data.health.printerStatus}
+                scanRequest={salesScan}
+                cashOpen={data.activeCashCut !== null}
+                onOpenCash={() => go({ tab: 'cash', cash: 'cut' })}
+                onRestock={(productId) => goToInventory('purchase', { productId, fromSales: true })}
+                onCorrectStock={(productId) =>
+                  goToInventory('adjust', { productId, fromSales: true })
+                }
+                onNewProduct={() => goToInventory('product')}
+                {...shared}
+              />
+            )}
+            {nav.tab === 'inventory' && (
+              <InventoryPage
+                subTab={nav.inventory}
+                onSelectSubTab={(inventory) => go({ inventory })}
+                focus={inventoryFocus}
+                onBackToSales={() => go({ tab: 'sales' })}
+                products={data.products}
+                categories={data.categories}
+                suppliers={data.suppliers}
+                fridges={data.fridges}
+                movements={data.stockMovements}
+                workers={data.workers}
+                {...shared}
+              />
+            )}
+            {nav.tab === 'fiado' && (
+              <FiadoPage
+                subTab={nav.fiado}
+                onSelectSubTab={(fiado) => go({ fiado })}
+                customers={data.customers}
+                workers={data.workers}
+                {...shared}
+              />
+            )}
+            {nav.tab === 'orders' && (
+              <OrdersPage
+                subTab={nav.orders}
+                onSelectSubTab={(orders) => go({ orders })}
+                orders={data.orders}
+                customers={data.customers}
+                products={data.products}
+                activeCart={activeCart}
+                scannedProduct={orderScan}
+                onSwitchToSales={() => go({ tab: 'sales' })}
+                {...shared}
+              />
+            )}
+            {nav.tab === 'cash' && (
+              <CashPage
+                subTab={nav.cash}
+                onSelectSubTab={(cash) => go({ cash })}
+                activeCashCut={data.activeCashCut}
+                cashCuts={data.cashCuts}
+                sales={data.sales}
+                workers={data.workers}
+                activeCart={activeCart}
+                openAccounts={data.carts.filter((c) => c.items.length > 0).map((c) => c.workerName)}
+                onSwitchToSales={() => go({ tab: 'sales' })}
+                {...shared}
+              />
+            )}
+            {nav.tab === 'settings' && (
+              <SettingsPage
+                products={data.products}
+                workers={data.workers}
+                demoData={data.demoData}
+                health={data.health}
+                auditLogs={data.auditLogs}
+                onRegisterBarcode={(barcode) => goToInventory('product', { barcode })}
+                {...shared}
+              />
+            )}
+          </ErrorBoundary>
         </main>
 
         <Toast toast={toast} onClose={closeToast} />

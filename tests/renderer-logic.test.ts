@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ProductDto } from '../src/application/types';
+import type { CartItemDto, ProductDto } from '../src/application/types';
 import { parseScaleAsciiFrame } from '../src/domain/hardware';
 import { errorMessage } from '../src/renderer/error-messages';
 import { formatCalendarDate } from '../src/renderer/format-time';
 import { describeAuditAction } from '../src/renderer/features/settings/audit-labels';
 import { findByBarcode, resolveScanAction } from '../src/renderer/features/sales/barcode-lookup';
+import { findShortage } from '../src/renderer/features/sales/cart-stock';
 import { evaluateCheckout, missingFor } from '../src/renderer/features/sales/checkout-payments';
 
 const EMPTY = { cashTendered: '', mixedCash: '', mixedTransfer: '', mixedCard: '', mixedFiado: '' };
@@ -128,6 +129,29 @@ describe('Barcode scans at the counter', () => {
   });
 });
 
+describe('More on the account than in the store', () => {
+  const line = (productId: string, qtyMilli: number, availableStockMilli: number) =>
+    ({
+      productId,
+      productName: productId,
+      qtyMilli,
+      availableStockMilli,
+      baseUnit: 'kg',
+    }) as CartItemDto;
+
+  it('says which product and how much before charging, adding up its lines', () => {
+    expect(findShortage([])).toBeNull();
+    expect(findShortage([line('Pulpo', 2000, 2000), line('Mojarra', 500, 9000)])).toBeNull();
+    expect(findShortage([line('Mojarra', 500, 9000), line('Pulpo', 2001, 2000)])).toEqual({
+      productId: 'Pulpo',
+      message: 'Pulpo: la cuenta lleva 2.001 kg y según el programa hay 2 kg.',
+    });
+    expect(findShortage([line('Pulpo', 1500, 2000), line('Pulpo', 1000, 2000)])?.message).toBe(
+      'Pulpo: la cuenta lleva 2.5 kg y según el programa hay 2 kg.',
+    );
+  });
+});
+
 describe('Scale frames', () => {
   it('rejects negative readings instead of reading them as positive weight', () => {
     expect(parseScaleAsciiFrame('US,GS,-  0.120kg')).toBeNull();
@@ -145,6 +169,9 @@ describe('Messages the worker sees', () => {
     expect(errorMessage(new Error('Insufficient stock: requested 2500, available 1250'))).toContain(
       'se pidieron 2.5 y hay 1.25',
     );
+    expect(
+      errorMessage(new Error('Insufficient stock of "Pulpo": requested 2500, available 1250')),
+    ).toContain('No alcanza Pulpo: se pidieron 2.5 y hay 1.25');
     expect(errorMessage(new RangeError('Invalid money amount: "abc"'))).toContain('"abc" no es un monto válido');
     expect(errorMessage(new Error('[{"code":"invalid_type","path":[0]}]'))).toBe(
       'Algún dato no es válido. Revisa los campos e intenta de nuevo.',

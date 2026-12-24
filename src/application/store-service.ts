@@ -8,14 +8,9 @@ import type {
 } from './ports';
 import type { PrintResultDto } from './hardware-types';
 import type { PrepareProductInput, ProductDto } from './types';
-import type {
-  BusinessProfileDto,
-  DemoDataStatusDto,
-  FridgeDto,
-  StockMovementDto,
-} from './store-types';
+import type { DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
 
-/** Arranging the store: fridges, people, ticket data, the stock log and leaving sample data behind. */
+/** Arranging the store: fridges, people, the stock log and leaving sample data behind. */
 export class StoreService {
   constructor(
     private readonly store: StoreRepositoryPort,
@@ -24,9 +19,7 @@ export class StoreService {
     private readonly pinPort: PinPort,
     private readonly printer: ReceiptPrinterPort,
     private readonly clock: ClockPort,
-  ) {
-    this.printer.setBusinessProfile?.(this.store.getBusinessProfile());
-  }
+  ) {}
 
   listFridges(): FridgeDto[] { return this.store.listFridges(); }
   saveFridge(input: { id?: string | undefined; name: string }): FridgeDto {
@@ -66,13 +59,6 @@ export class StoreService {
   }
   archiveWorker(workerId: string): void { this.store.archiveWorker(workerId, this.clock.nowIso()); }
 
-  getBusinessProfile(): BusinessProfileDto { return this.store.getBusinessProfile(); }
-  saveBusinessProfile(profile: BusinessProfileDto): BusinessProfileDto {
-    const saved = this.store.saveBusinessProfile(profile, this.clock.nowIso());
-    this.printer.setBusinessProfile?.(saved);
-    return saved;
-  }
-
   listStockMovements(limit: number): StockMovementDto[] { return this.store.listStockMovements(limit); }
 
   getDemoDataStatus(): DemoDataStatusDto { return this.store.getDemoDataStatus(); }
@@ -92,6 +78,16 @@ export class StoreService {
       nowIso: this.clock.nowIso(),
     });
     return { backupPath };
+  }
+
+  /** The page with everything that is decided once, when the program is installed. */
+  openSetup(pin: string): void {
+    this.pinGuard.require(pin, {
+      action: 'open_setup',
+      workerId: null,
+      entity: 'settings',
+      entityId: null,
+    });
   }
 
   /** A wrong current PIN counts as a failed attempt, exactly like anywhere else. */

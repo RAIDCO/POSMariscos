@@ -162,9 +162,7 @@ export class PosService {
     const sale = this.repo.completeSaleTransaction(input, this.clock.nowIso());
     let printResult: { printed: boolean; error?: string | undefined } = { printed: false };
     const drawerOnly =
-      input.printReceipt === false &&
-      this.getPrinterConfig().openCashDrawer &&
-      sale.payments.some((p) => p.method === 'cash');
+      input.printReceipt === false && sale.payments.some((p) => p.method === 'cash');
     if (input.printReceipt !== false || drawerOnly) {
       try {
         if (drawerOnly) await this.printer.openCashDrawer?.();
@@ -229,7 +227,7 @@ export class PosService {
   getPrinterConfig(): PrinterConfigDto {
     return this.printer.getConfig
       ? this.printer.getConfig()
-      : { deviceName: null, paperWidthMm: 80, openCashDrawer: true };
+      : { deviceName: null, paperWidthMm: 80 };
   }
 
   configurePrinter(config: PrinterConfigDto): PrinterConfigDto {

@@ -24,7 +24,7 @@ interface HardwareContextValue {
   markTested: (device: HardwareDevice) => void;
   /** Runs a code as if the scanner had read it. */
   simulateScan: (code: string) => void;
-  /** Goes to Ajustes > Equipo. */
+  /** Goes to Ajustes, where the machines are. */
   openHardwarePage: () => void;
 }
 
@@ -78,11 +78,11 @@ export function HardwareProvider({
     (scan: ScanInfo) => {
       setLastScan({ ...scan, atMs: Date.now() });
       const understood = onBarcodeScanned(scan.code);
-      if (settings.scannerBeep) beep(understood ? 'ok' : 'error');
+      beep(understood ? 'ok' : 'error');
     },
-    [onBarcodeScanned, settings.scannerBeep],
+    [onBarcodeScanned],
   );
-  useBarcodeScanner(settings.scannerEnabled, (scan) => {
+  useBarcodeScanner((scan) => {
     markTested('scanner');
     handleScan(scan);
   });

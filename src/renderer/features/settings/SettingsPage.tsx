@@ -1,27 +1,28 @@
-import React from 'react';
-import type { BusinessProfileDto, DemoDataStatusDto } from '../../../application/store-types';
+import React, { useState } from 'react';
+import type { DemoDataStatusDto } from '../../../application/store-types';
 import type {
   AuditLogDto,
   HealthStatusDto,
   ProductDto,
   WorkerDto,
 } from '../../../application/types';
-import type { Notify, SettingsSubTab } from '../../components/layout/navigation-types';
-import { SectionBar } from '../../components/layout/SectionBar';
-import { BusinessView } from './BusinessView';
-import { CloudView } from './CloudView';
-import { HistoryView } from './HistoryView';
+import { posClient } from '../../api';
+import type { Notify } from '../../components/layout/navigation-types';
+import { Button, Field, PinInput } from '../../components/ui/controls';
+import { Modal, ModalActions } from '../../components/ui/Modal';
+import { errorMessage } from '../../error-messages';
+import { formatWhen } from '../../format-time';
+import { DeviceList } from './DeviceList';
 import { PeopleView } from './PeopleView';
-import { PrinterCards } from './PrinterCards';
-import { ScaleCard } from './ScaleCard';
-import { ScannerCard } from './ScannerCard';
+import { SetupPage } from './SetupPage';
 
+/**
+ * What somebody at the counter may need: is everything connected, and who is working. Whatever is
+ * decided once, when the program is installed, waits behind the PIN in SetupPage.
+ */
 export function SettingsPage({
-  subTab,
-  onSelectSubTab,
   products,
   workers,
-  business,
   demoData,
   health,
   auditLogs,
@@ -29,11 +30,8 @@ export function SettingsPage({
   onRefresh,
   onNotify,
 }: {
-  subTab: SettingsSubTab;
-  onSelectSubTab: (tab: SettingsSubTab) => void;
   products: ProductDto[];
   workers: WorkerDto[];
-  business: BusinessProfileDto;
   demoData: DemoDataStatusDto;
   health: HealthStatusDto;
   auditLogs: AuditLogDto[];
@@ -41,66 +39,123 @@ export function SettingsPage({
   onRefresh: () => Promise<void>;
   onNotify: Notify;
 }): React.JSX.Element {
-  const workerId = workers[0]?.id ?? '';
-  return (
-    <div className="flex h-full flex-col">
-      <SectionBar<SettingsSubTab>
-        tabs={[
-          { id: 'hardware', label: 'Equipo' },
-          { id: 'business', label: 'Negocio' },
-          { id: 'people', label: 'Personas' },
-          { id: 'cloud', label: 'Nube y respaldos' },
-          { id: 'history', label: 'Bitácora' },
-        ]}
-        active={subTab}
-        onSelect={onSelectSubTab}
+  const [askingPin, setAskingPin] = useState(false);
+  /** The PIN that opened the installation page, so it is not asked again on every step. */
+  const [setupPin, setSetupPin] = useState<string | null>(null);
+
+  if (setupPin !== null) {
+    return (
+      <SetupPage
+        pin={setupPin}
+        onPinChanged={setSetupPin}
+        products={products}
+        workers={workers}
+        demoData={demoData}
+        health={health}
+        auditLogs={auditLogs}
+        onRegisterBarcode={onRegisterBarcode}
+        onClose={() => setSetupPin(null)}
+        onRefresh={onRefresh}
+        onNotify={onNotify}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6">
-        {subTab === 'hardware' && (
-          <div className="mx-auto max-w-6xl">
-            <p className="mb-4 text-ink-muted">
-              Aquí se conecta y se prueba cada aparato, uno por uno. Lo que funcione aquí funciona
-              en el mostrador.
-            </p>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <div className="space-y-4">
-                <ScaleCard />
-                <ScannerCard products={products} onRegisterBarcode={onRegisterBarcode} />
-              </div>
-              <div className="space-y-4">
-                <PrinterCards
-                  business={business}
-                  workerId={workerId}
-                  onRefresh={onRefresh}
-                  onNotify={onNotify}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-        {subTab === 'business' && (
-          <BusinessView
-            key={demoData.present ? 'demo' : 'real'}
-            business={business}
-            demoData={demoData}
-            workerId={workerId}
+    );
+  }
+
+  return (
+    <div className="h-full overflow-y-auto px-3 py-5 sm:px-6">
+      <div className="mx-auto max-w-5xl">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+          <DeviceList
+            products={products}
+            workerId={workers[0]?.id ?? ''}
+            onRegisterBarcode={onRegisterBarcode}
             onRefresh={onRefresh}
             onNotify={onNotify}
           />
-        )}
-        {subTab === 'people' && (
           <PeopleView workers={workers} onRefresh={onRefresh} onNotify={onNotify} />
-        )}
-        {subTab === 'cloud' && (
-          <CloudView
-            health={health}
-            workerId={workerId}
-            onRefresh={onRefresh}
-            onNotify={onNotify}
-          />
-        )}
-        {subTab === 'history' && <HistoryView auditLogs={auditLogs} workers={workers} />}
+        </div>
+        <footer className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1">
+          <SafeCopies health={health} />
+          <Button variant="ghost" onClick={() => setAskingPin(true)}>
+            Instalación
+          </Button>
+        </footer>
       </div>
+      {askingPin && (
+        <SetupDoor
+          onOpen={(pin) => {
+            setAskingPin(false);
+            setSetupPin(pin);
+          }}
+          onClose={() => setAskingPin(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function SafeCopies({ health }: { health: HealthStatusDto }): React.JSX.Element {
+  const cloud = health.cloudSync;
+  return (
+    <p className="max-w-xl text-sm text-ink-muted">
+      Todo se guarda solo y cada día se hace una copia.
+      {health.lastBackupAt && ` La última, ${formatWhen(health.lastBackupAt)}.`}
+      {cloud?.configured && !cloud.lastSyncError && ' También hay una copia en internet.'}
+      {cloud?.configured && cloud.lastSyncError && (
+        <span className="block font-bold text-mango">
+          La copia en internet no está subiendo. Se puede seguir vendiendo; avísale a quien instaló
+          el programa.
+        </span>
+      )}
+    </p>
+  );
+}
+
+function SetupDoor({
+  onOpen,
+  onClose,
+}: {
+  onOpen: (pin: string) => void;
+  onClose: () => void;
+}): React.JSX.Element {
+  const [pin, setPin] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const open = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await posClient.openSetup(pin.trim());
+      onOpen(pin.trim());
+    } catch (err) {
+      setPin('');
+      setProblem(errorMessage(err));
+    }
+  };
+
+  return (
+    <Modal
+      title="Instalación"
+      subtitle="Para quien instaló el programa: impresora, internet y PIN. Para vender no hace falta entrar."
+      onClose={onClose}
+    >
+      <form onSubmit={(e) => void open(e)}>
+        <Field label="PIN del encargado">
+          <PinInput value={pin} onChange={setPin} autoFocus />
+        </Field>
+        {problem && (
+          <p role="alert" className="mt-2 text-sm font-bold text-chile">
+            {problem}
+          </p>
+        )}
+        <ModalActions>
+          <Button variant="ghost" size="lg" onClick={onClose}>
+            Volver
+          </Button>
+          <Button type="submit" variant="primary" size="lg" disabled={!pin.trim()}>
+            Entrar
+          </Button>
+        </ModalActions>
+      </form>
+    </Modal>
   );
 }

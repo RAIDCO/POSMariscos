@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { PosRepositoryPort } from '../../application/ports';
 
-/** Sample store for trying the app. Ajustes > Negocio clears it before real use. */
+/** Sample store for trying the app. Ajustes, Instalación clears it before real use. */
 export function seedMariscosDatabaseIfEmpty(
   db: Database.Database,
   repo: PosRepositoryPort,

@@ -6,14 +6,6 @@ export interface FridgeDto {
   name: string;
 }
 
-/** What the customer reads at the top and bottom of the ticket. */
-export interface BusinessProfileDto {
-  name: string;
-  phone: string;
-  address: string;
-  footer: string;
-}
-
 export type StockMovementKind =
   | 'purchase'
   | 'home_use'

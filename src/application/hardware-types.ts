@@ -12,7 +12,6 @@ export type PrintMethod = 'direct' | 'driver';
 export interface PrinterConfigDto {
   deviceName: string | null;
   paperWidthMm: 58 | 80;
-  openCashDrawer: boolean;
   /** Omitted means "decide by the printer's name". */
   method?: PrintMethod | undefined;
 }

@@ -30,18 +30,27 @@ export function getProfitReport(ctx: DbContext, range?: DateRangeInput): ProfitR
 
   const cogsRows = ctx.db
     .prepare(
-      `SELECT sib.qty_milli, sib.unit_cost_cents_per_unit
+      `SELECT sib.qty_milli, sib.unit_cost_cents_per_unit, si.unit_price_cents
        FROM sale_item_batches sib
        JOIN sale_items si ON si.id = sib.sale_item_id
        JOIN sales s ON s.id = si.sale_id
        WHERE s.status = 'completed' AND s.created_at >= ? AND s.created_at < ?`,
     )
-    .all(...period) as { qty_milli: number; unit_cost_cents_per_unit: number }[];
+    .all(...period) as {
+    qty_milli: number;
+    unit_cost_cents_per_unit: number;
+    unit_price_cents: number;
+  }[];
 
   const costOfGoodsSoldCents = cogsRows.reduce(
     (sum, r) => sum + divRoundHalfUp(r.qty_milli * r.unit_cost_cents_per_unit, MILLI_PER_UNIT),
     0,
   );
+
+  // Nobody wrote down what these cost, so all of their price looks like profit.
+  const revenueWithoutCostCents = cogsRows
+    .filter((r) => r.unit_cost_cents_per_unit === 0)
+    .reduce((sum, r) => sum + divRoundHalfUp(r.qty_milli * r.unit_price_cents, MILLI_PER_UNIT), 0);
 
   const shrinkageRows = ctx.db
     .prepare(
@@ -85,6 +94,7 @@ export function getProfitReport(ctx: DbContext, range?: DateRangeInput): ProfitR
     retailRevenueCents: revRow.retail_rev,
     wholesaleRevenueCents: revRow.wholesale_rev,
     costOfGoodsSoldCents,
+    revenueWithoutCostCents,
     grossProfitCents,
     shrinkageCostCents,
     netAfterShrinkageCents,

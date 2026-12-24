@@ -9,7 +9,10 @@ export interface ToastMessage {
   action?: NotifyAction | undefined;
 }
 
-/** A short message in the corner. With something to undo it stays longer. */
+/**
+ * A short message in the corner, or on top of a narrow screen, where the buttons are at the bottom.
+ * With something to undo it stays longer.
+ */
 export function Toast({
   toast,
   onClose,
@@ -27,7 +30,7 @@ export function Toast({
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-20 z-[60] flex justify-center md:inset-x-auto md:bottom-5 md:left-[124px]"
+      className="pointer-events-none fixed inset-x-3 top-3 z-[60] flex justify-center md:inset-x-auto md:top-auto md:bottom-5 md:left-[124px]"
     >
       {toast && (
         <div

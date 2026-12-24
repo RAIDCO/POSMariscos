@@ -3,6 +3,7 @@ import { app, BrowserWindow, ipcMain, safeStorage, session } from 'electron';
 import type { SerialPortInfoDto } from '../application/hardware-types';
 import { createElectronPrinterDelegate } from '../infrastructure/hardware/electron-thermal-print';
 import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
+import { startAutoBackup } from './auto-backup';
 import { startAutoSync } from './auto-sync';
 import { loadInstalledCloudEnv, loadPublicCloudEnv } from './dev-env';
 import { createPosRuntime, dispatchPosMethod, resolveDefaultDbPaths } from './dispatcher';
@@ -27,6 +28,9 @@ app.setPath(
 );
 // The same name the installer gives its shortcut, so Windows shows a single icon in the taskbar.
 app.setAppUserModelId('mx.mariscos.pos');
+
+// Dates read day/month/year here, whatever language Windows is in.
+app.commandLine.appendSwitch('lang', 'es-MX');
 
 // Two windows writing to the same drawer would only confuse; the second one shows the first.
 const isOnlyInstance = app.requestSingleInstanceLock();
@@ -140,6 +144,7 @@ void app.whenReady().then(async () => {
   runtime.printer.attachOsDelegate(createElectronPrinterDelegate(() => mainWindow));
 
   startAutoSync(runtime);
+  startAutoBackup(runtime, backupDir);
 
   ipcMain.handle('pos:rpc', async (event, payload: { method: string; args: unknown[] }) => {
     assertOwnWindow(event, mainWindow?.webContents);

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { PosBootstrapData } from '../application/ipc-contract';
 import { PinGuard } from '../application/pin-guard';
 import type { ClockPort, IdGenPort, PinPort } from '../application/ports';
+import { MAX_CENTS } from '../domain/money';
 import { PosService } from '../application/pos-service';
 import { StoreService } from '../application/store-service';
 import { configureConnectionAndMigrate } from '../infrastructure/db/migrations';
@@ -22,11 +23,13 @@ import {
   bulkUpdatePricesSchema,
   completeSaleSchema,
   configureCloudSyncSchema,
+  centsSchema,
   configurePrinterSchema,
   createOrderSchema,
   dateRangeSchema,
   nonFiadoMethodSchema,
   priceListSchema,
+  qtySchema,
   receivePurchaseSchema,
   upsertCustomerSchema,
   upsertProductSchema,
@@ -84,7 +87,6 @@ export function buildBootstrapData({ service, store }: PosRuntime): PosBootstrap
   return {
     fridges: store.listFridges(),
     stockMovements: store.listStockMovements(300),
-    business: store.getBusinessProfile(),
     demoData: store.getDemoDataStatus(),
     workers: service.listWorkers(),
     categories: service.listCategories(),
@@ -131,13 +133,13 @@ export async function dispatchPosMethod(
     }
     case 'upsertCartItem': {
       const [cartId, productId, presentationId, qtyMilli] = z
-        .tuple([id, id, id.nullable(), z.number().int().positive()])
+        .tuple([id, id, id.nullable(), qtySchema])
         .parse(rawArgs);
       return service.upsertCartItem(cartId, productId, presentationId, qtyMilli);
     }
     case 'setCartItemPriceOverride': {
       const [cartItemId, unitPriceOverrideCents, workerId, pin] = z
-        .tuple([id, z.number().int().nonnegative().nullable(), id, id])
+        .tuple([id, centsSchema.nullable(), id, id])
         .parse(rawArgs);
       return service.setCartItemPriceOverride(cartItemId, unitPriceOverrideCents, workerId, pin);
     }
@@ -200,13 +202,13 @@ export async function dispatchPosMethod(
     }
     case 'recordFiadoPayment': {
       const [customerId, amountCents, method] = z
-        .tuple([id, z.number().int().positive(), nonFiadoMethodSchema])
+        .tuple([id, centsSchema.positive(), nonFiadoMethodSchema])
         .parse(rawArgs);
       return service.recordFiadoPayment(customerId, amountCents, method);
     }
     case 'adjustFiadoBalance': {
       const [customerId, deltaCents, reason, workerId, pin] = z
-        .tuple([id, z.number().int(), id, id, id])
+        .tuple([id, z.number().int().min(-MAX_CENTS).max(MAX_CENTS), id, id, id])
         .parse(rawArgs);
       return service.adjustFiadoBalance(customerId, deltaCents, reason, workerId, pin);
     }
@@ -225,23 +227,17 @@ export async function dispatchPosMethod(
       return service.loadOrderIntoCart(orderId, cartId);
     }
     case 'openCashCut': {
-      const [workerId, openingCashCents] = z
-        .tuple([id, z.number().int().nonnegative()])
-        .parse(rawArgs);
+      const [workerId, openingCashCents] = z.tuple([id, centsSchema]).parse(rawArgs);
       return service.openCashCut(workerId, openingCashCents);
     }
     case 'closeCashCut': {
-      const [cashCutId, countedCashCents] = z
-        .tuple([id, z.number().int().nonnegative()])
-        .parse(rawArgs);
+      const [cashCutId, countedCashCents] = z.tuple([id, centsSchema]).parse(rawArgs);
       return service.closeCashCut(cashCutId, countedCashCents);
     }
     case 'getProfitReport': {
       const [pin, workerId, range] = z.tuple([id, id, dateRangeSchema]).parse(rawArgs);
       return service.getProfitReport(pin, workerId, range);
     }
-    case 'createBackup':
-      return service.createBackup();
     case 'syncPendingOutbox':
       return service.syncPendingOutbox();
     case 'configureCloudSync': {

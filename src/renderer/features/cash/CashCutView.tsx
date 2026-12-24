@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Copy, Printer } from 'lucide-react';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import { formatCashCutTicketText } from '../../../application/ticket-format';
 import type { CashCutDto, WorkerDto } from '../../../application/types';
 import { formatMxn } from '../../../domain/format';
 import { posClient } from '../../api';
+import { copyText } from '../../components/copy-text';
 import type { Notify } from '../../components/layout/navigation-types';
 import { Button, Field, IconButton, Panel } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
@@ -18,7 +18,6 @@ interface CashCutViewProps {
   cut: CashCutDto | null;
   history: CashCutDto[];
   workers: WorkerDto[];
-  business: BusinessProfileDto;
   /** Who still has products waiting to be paid. */
   openAccounts: string[];
   onRefresh: () => Promise<void>;
@@ -26,14 +25,9 @@ interface CashCutViewProps {
 }
 
 export function CashCutView(props: CashCutViewProps): React.JSX.Element {
-  const { cut, history, business, onNotify } = props;
+  const { cut, history, onNotify } = props;
 
-  const copy = (c: CashCutDto) => {
-    void navigator.clipboard
-      .writeText(formatCashCutTicketText(c, business))
-      .then(() => onNotify('Corte copiado. Pégalo en WhatsApp.'))
-      .catch(() => onNotify('No se pudo copiar el corte.', 'error'));
-  };
+  const copy = (c: CashCutDto) => copyText(formatCashCutTicketText(c), 'Corte', onNotify);
   const print = (c: CashCutDto) => {
     void posClient
       .printCashCutTicket(c.id)

@@ -1,5 +1,4 @@
 import React from 'react';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import type { CartDto, CashCutDto, SaleDto, WorkerDto } from '../../../application/types';
 import type { CashSubTab, Notify } from '../../components/layout/navigation-types';
 import { SectionBar } from '../../components/layout/SectionBar';
@@ -16,7 +15,6 @@ export function CashPage({
   workers,
   activeCart,
   openAccounts,
-  business,
   onSwitchToSales,
   onRefresh,
   onNotify,
@@ -29,7 +27,6 @@ export function CashPage({
   workers: WorkerDto[];
   activeCart: CartDto | undefined;
   openAccounts: string[];
-  business: BusinessProfileDto;
   onSwitchToSales: () => void;
   onRefresh: () => Promise<void>;
   onNotify: Notify;
@@ -52,7 +49,6 @@ export function CashPage({
             cut={activeCashCut}
             history={cashCuts.filter((c) => c.status === 'closed')}
             workers={workers}
-            business={business}
             openAccounts={openAccounts}
             onRefresh={onRefresh}
             onNotify={onNotify}
@@ -63,7 +59,6 @@ export function CashPage({
             latestSales={sales}
             workers={workers}
             activeCart={activeCart}
-            business={business}
             onSwitchToSales={onSwitchToSales}
             onRefresh={onRefresh}
             onNotify={onNotify}

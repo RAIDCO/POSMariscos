@@ -5,7 +5,6 @@ import {
   type SystemPrinterDto,
 } from '../../application/hardware-types';
 import type { ReceiptPrinterPort } from '../../application/ports';
-import type { BusinessProfileDto } from '../../application/store-types';
 import {
   buildCashCutTicket,
   buildSaleTicket,
@@ -25,11 +24,10 @@ export interface OsPrinterDelegate {
   sendRaw?(data: Uint8Array, deviceName: string, title: string): Promise<void>;
 }
 
-const NO_PRINTER = 'No hay impresora elegida. Elígela en Ajustes, Equipo.';
+const NO_PRINTER = 'No hay impresora elegida. Se elige en Ajustes, Instalación.';
 
 export class EscPosReceiptPrinter implements ReceiptPrinterPort {
-  private config: PrinterConfigDto = { deviceName: null, paperWidthMm: 80, openCashDrawer: true };
-  private profile: BusinessProfileDto | undefined;
+  private config: PrinterConfigDto = { deviceName: null, paperWidthMm: 80 };
   private osDelegate: OsPrinterDelegate | null = null;
   private lastError: string | null = null;
 
@@ -37,10 +35,6 @@ export class EscPosReceiptPrinter implements ReceiptPrinterPort {
 
   attachOsDelegate(delegate: OsPrinterDelegate): void {
     this.osDelegate = delegate;
-  }
-
-  setBusinessProfile(profile: BusinessProfileDto): void {
-    this.profile = profile;
   }
 
   getConfig(): PrinterConfigDto {
@@ -51,7 +45,6 @@ export class EscPosReceiptPrinter implements ReceiptPrinterPort {
     this.config = {
       deviceName: config.deviceName?.trim() || null,
       paperWidthMm: config.paperWidthMm === 58 ? 58 : 80,
-      openCashDrawer: Boolean(config.openCashDrawer),
       ...(config.method ? { method: config.method } : {}),
     };
     this.lastError = null;
@@ -68,21 +61,20 @@ export class EscPosReceiptPrinter implements ReceiptPrinterPort {
     }
     const hasCash = sale.payments.some((p) => p.method === 'cash');
     const result = await this.print(
-      buildSaleTicket(sale, this.profile),
+      buildSaleTicket(sale),
       `Ticket ${sale.folio}`,
-      this.config.openCashDrawer && hasCash && sale.status === 'completed',
+      hasCash && sale.status === 'completed',
     );
     if (!result.printed && result.error !== NO_PRINTER) throw new Error(result.error);
     return result;
   }
 
   printCashCut(cut: CashCutDto): Promise<PrintResultDto> {
-    return this.print(buildCashCutTicket(cut, this.profile), 'Corte de caja', false);
+    return this.print(buildCashCutTicket(cut), 'Corte de caja', false);
   }
 
   printTestTicket(_terminalName: string): Promise<PrintResultDto> {
-    const profile = this.profile ?? { name: 'Mariscos', phone: '', address: '', footer: '' };
-    const lines = buildTestTicket(profile, this.config.paperWidthMm, new Date().toISOString());
+    const lines = buildTestTicket(this.config.paperWidthMm, new Date().toISOString());
     return this.print(lines, 'Ticket de prueba', false);
   }
 

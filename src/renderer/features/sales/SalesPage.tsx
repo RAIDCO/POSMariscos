@@ -1,6 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { formatSaleTicketText } from '../../../application/ticket-format';
-import type { BusinessProfileDto } from '../../../application/store-types';
 import type {
   CartDto,
   CartItemDto,
@@ -11,6 +10,7 @@ import type {
 } from '../../../application/types';
 import type { PaymentLine, PriceList } from '../../../domain/pricing';
 import { posClient } from '../../api';
+import { copyText } from '../../components/copy-text';
 import type { PrinterStatus } from '../../components/hardware/HardwareContext';
 import type { Notify } from '../../components/layout/navigation-types';
 import { searchProducts } from '../../components/products/product-search';
@@ -23,6 +23,7 @@ import { type Receipt, ReceiptModal } from './ReceiptModal';
 import { WeighModal, type WeighTarget } from './WeighModal';
 import { type ScanRequest, useBarcodeSale } from './useBarcodeSale';
 import { useCartActions } from './useCartActions';
+import { findShortage } from './cart-stock';
 import { usePrepare } from './usePrepare';
 import { useSalesShortcuts } from './useSalesShortcuts';
 import { WorkerCartPanel } from './WorkerCartPanel';
@@ -37,10 +38,11 @@ interface SalesPageProps {
   customers: CustomerDto[];
   printerStatus: PrinterStatus;
   scanRequest: ScanRequest | null;
-  business: BusinessProfileDto;
   cashOpen: boolean;
   onOpenCash: () => void;
   onRestock: (productId: string) => void;
+  /** Opens the count of a product and comes back here. */
+  onCorrectStock: (productId: string) => void;
   onNewProduct: () => void;
   onRefresh: () => Promise<void>;
   onNotify: Notify;
@@ -56,10 +58,10 @@ export function SalesPage({
   customers,
   printerStatus,
   scanRequest,
-  business,
   cashOpen,
   onOpenCash,
   onRestock,
+  onCorrectStock,
   onNewProduct,
   onRefresh,
   onNotify,
@@ -107,6 +109,14 @@ export function SalesPage({
   };
   const openCheckout = () => {
     if (!activeCart || activeCart.items.length === 0) return;
+    const shortage = findShortage(activeCart.items);
+    if (shortage) {
+      onNotify(shortage.message, 'error', {
+        label: 'Corregir lo que hay',
+        run: () => onCorrectStock(shortage.productId),
+      });
+      return;
+    }
     setMobileCartOpen(false);
     setCheckoutOpen(true);
   };
@@ -286,13 +296,8 @@ export function SalesPage({
       {receipt && (
         <ReceiptModal
           receipt={receipt}
-          ticketText={formatSaleTicketText(receipt.sale, business)}
-          onCopy={() => {
-            void navigator.clipboard
-              .writeText(formatSaleTicketText(receipt.sale, business))
-              .then(() => onNotify('Ticket copiado. Pégalo en WhatsApp.'))
-              .catch(() => onNotify('No se pudo copiar el ticket.', 'error'));
-          }}
+          ticketText={formatSaleTicketText(receipt.sale)}
+          onCopy={() => copyText(formatSaleTicketText(receipt.sale), 'Ticket', onNotify)}
           onClose={() => setReceipt(null)}
         />
       )}
