@@ -72,7 +72,7 @@ function createWindow(): void {
     height: 900,
     minWidth: 780,
     minHeight: 600,
-    title: 'Mariscos',
+    title: 'Atlántico',
     icon: path.join(appRoot, 'build/icon.png'),
     autoHideMenuBar: true,
     backgroundColor: '#06393D',

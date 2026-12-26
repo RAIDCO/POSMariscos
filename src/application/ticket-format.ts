@@ -28,10 +28,10 @@ function formatMxDateTime(iso: string): string {
 }
 
 function headerLines(): TicketLine[] {
-  const lines: TicketLine[] = [{ kind: 'text', text: SHOP.name, align: 'center', big: true }];
-  if (SHOP.address) lines.push({ kind: 'text', text: SHOP.address, align: 'center' });
-  if (SHOP.phone) lines.push({ kind: 'text', text: `Tel. ${SHOP.phone}`, align: 'center' });
-  return lines;
+  return [
+    { kind: 'text', text: SHOP.name, align: 'center', big: true },
+    ...SHOP.address.map((text): TicketLine => ({ kind: 'text', text, align: 'center' })),
+  ];
 }
 
 export function buildSaleTicket(sale: SaleDto): TicketLine[] {
@@ -64,9 +64,7 @@ export function buildSaleTicket(sale: SaleDto): TicketLine[] {
   for (const p of sale.payments) {
     lines.push({ kind: 'pair', left: METHOD_LABEL[p.method], right: formatMxn(p.amountCents) });
   }
-  if (SHOP.footer) {
-    lines.push({ kind: 'rule' }, { kind: 'text', text: SHOP.footer, align: 'center' });
-  }
+  lines.push({ kind: 'rule' }, { kind: 'text', text: SHOP.footer, align: 'center' });
   return lines;
 }
 

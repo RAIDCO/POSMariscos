@@ -4,8 +4,8 @@ import path from 'node:path';
 /** What goes inside the installer. Used by scripts/build-installer.mjs. */
 export default {
   appId: 'mx.mariscos.pos',
-  productName: 'Mariscos',
-  copyright: 'Mariscos',
+  productName: 'Atlántico',
+  copyright: 'Atlántico',
   // The database library already brings a file that works in Electron, so nothing is compiled.
   npmRebuild: false,
   electronDist: 'node_modules/electron/dist',
@@ -31,15 +31,15 @@ export default {
     enableEmbeddedAsarIntegrityValidation: true,
     onlyLoadAppFromAsar: true,
   },
-  win: { icon: 'build/icon.png', target: [{ target: 'nsis', arch: ['x64'] }] },
+  win: { executableName: 'Atlantico', icon: 'build/icon.png', target: [{ target: 'nsis', arch: ['x64'] }] },
   nsis: {
     // Double click and done: no questions, no administrator, and the shop's data is never touched.
     oneClick: true,
     perMachine: false,
     deleteAppDataOnUninstall: false,
     createDesktopShortcut: 'always',
-    shortcutName: 'Mariscos',
-    artifactName: 'Instalar Mariscos.${ext}',
+    shortcutName: 'Atlántico',
+    artifactName: 'Instalar Atlantico.${ext}',
     installerLanguages: ['es_ES'],
     language: '3082',
     differentialPackage: false,

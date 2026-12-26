@@ -1,4 +1,4 @@
-// Makes "release/Instalar Mariscos.exe". Run it with: npm run installer
+// Makes "release/Instalar Atlantico.exe". Run it with: npm run installer
 import { build } from 'electron-builder';
 import fs from 'node:fs';
 import os from 'node:os';
