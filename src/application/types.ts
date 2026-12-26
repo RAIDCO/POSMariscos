@@ -167,24 +167,6 @@ export interface SaleDto {
   payments: PaymentDto[];
 }
 
-export interface OrderItemDto {
-  id: string;
-  productId: string;
-  productName: string;
-  baseUnit: BaseUnit;
-  qtyMilli: Milli;
-}
-
-export interface OrderDto {
-  id: string;
-  customerId: string | null;
-  customerName: string | null;
-  dueAt: string;
-  status: 'pending' | 'completed' | 'cancelled';
-  note: string | null;
-  items: OrderItemDto[];
-}
-
 export interface CashMovementDto {
   id: string;
   direction: 'in' | 'out';

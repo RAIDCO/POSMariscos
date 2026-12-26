@@ -84,7 +84,6 @@ export type ActivePosScreenContext =
       subTab: 'fridges' | 'catalog' | 'log' | 'purchase' | 'adjust' | 'prices' | 'product';
     }
   | { tab: 'fiado'; subTab: 'accounts' | 'customer' }
-  | { tab: 'orders'; subTab: 'list' | 'new_order' }
   | { tab: 'cash'; subTab: 'cut' | 'sales' | 'profit' }
   | { tab: 'settings' };
 
@@ -94,7 +93,6 @@ export type BarcodeRoutingDecision =
   | { action: 'SELECT_ADJUST_PRODUCT'; barcode: string }
   | { action: 'OPEN_PRODUCT'; barcode: string }
   | { action: 'FILL_NEW_PRODUCT_BARCODE'; barcode: string }
-  | { action: 'ADD_TO_NEW_ORDER'; barcode: string }
   | { action: 'TEST_SCANNER'; barcode: string }
   | { action: 'IGNORE'; reason: string };
 
@@ -103,7 +101,7 @@ export function isScaleActiveInScreen(ctx: ActivePosScreenContext): boolean {
   if (ctx.tab === 'sales' || ctx.tab === 'settings') return true;
   // From the fridges and the list a product can be weighed to say how much there is.
   if (ctx.tab === 'inventory') return !['log', 'prices', 'product'].includes(ctx.subTab);
-  return ctx.tab === 'orders' && ctx.subTab === 'new_order';
+  return false;
 }
 
 /** What scanning a barcode does, depending on the screen that is open. */
@@ -125,8 +123,6 @@ export function resolveBarcodeScanRouting(
     if (ctx.subTab === 'product') return { action: 'FILL_NEW_PRODUCT_BARCODE', barcode };
     return { action: 'OPEN_PRODUCT', barcode };
   }
-  if (ctx.tab === 'orders' && ctx.subTab === 'new_order')
-    return { action: 'ADD_TO_NEW_ORDER', barcode };
   if (ctx.tab === 'settings') return { action: 'TEST_SCANNER', barcode };
   return {
     action: 'IGNORE',

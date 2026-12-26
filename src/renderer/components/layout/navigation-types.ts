@@ -8,7 +8,6 @@ type SubTabOf<T extends MainTab> = Extract<
 
 export type InventorySubTab = SubTabOf<'inventory'>;
 export type FiadoSubTab = SubTabOf<'fiado'>;
-export type OrdersSubTab = SubTabOf<'orders'>;
 export type CashSubTab = SubTabOf<'cash'>;
 
 /** Where the user is. Each section with several views remembers the last one. */
@@ -16,7 +15,6 @@ export interface NavigationState {
   tab: MainTab;
   inventory: InventorySubTab;
   fiado: FiadoSubTab;
-  orders: OrdersSubTab;
   cash: CashSubTab;
 }
 
@@ -24,7 +22,6 @@ export const INITIAL_NAVIGATION: NavigationState = {
   tab: 'sales',
   inventory: 'fridges',
   fiado: 'accounts',
-  orders: 'list',
   cash: 'cut',
 };
 

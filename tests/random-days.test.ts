@@ -23,7 +23,6 @@ const picture = (s: Shop) =>
     rows(s, 'SELECT id, status FROM sales ORDER BY id'),
     rows(s, 'SELECT id, fiado_balance_cents FROM customers ORDER BY id'),
     rows(s, 'SELECT * FROM cart_items ORDER BY id'),
-    rows(s, 'SELECT id, status FROM orders ORDER BY id'),
     rows(s, 'SELECT id, retail_price_cents, active FROM products ORDER BY id'),
     rows(s, 'SELECT COUNT(*) FROM cash_movements UNION ALL SELECT COUNT(*) FROM fiado_ledger'),
   ]);

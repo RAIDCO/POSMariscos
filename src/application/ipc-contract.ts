@@ -22,7 +22,6 @@ import type {
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
-  OrderDto,
   PrepareProductInput,
   ProductDto,
   ProfitReportDto,
@@ -43,7 +42,6 @@ export interface PosBootstrapData {
   batches: BatchDto[];
   carts: CartDto[];
   customers: CustomerDto[];
-  orders: OrderDto[];
   sales: SaleDto[];
   activeCashCut: CashCutDto | null;
   cashCuts: CashCutDto[];
@@ -128,19 +126,6 @@ export interface PosApi {
     workerId: string,
     pin: string,
   ): Promise<CustomerDto>;
-
-  // Orders / Reservations
-  createOrder(input: {
-    customerId: string | null;
-    dueAt: string;
-    note: string | null;
-    items: { productId: string; qtyMilli: Milli }[];
-  }): Promise<OrderDto>;
-  updateOrderStatus(
-    orderId: string,
-    status: 'pending' | 'completed' | 'cancelled',
-  ): Promise<OrderDto>;
-  loadOrderIntoCart(orderId: string, cartId: string): Promise<CartDto>;
 
   // Cash Cuts & Reports
   openCashCut(workerId: string, openingCashCents: Cents): Promise<CashCutDto>;

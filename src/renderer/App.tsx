@@ -18,7 +18,6 @@ import { errorMessage } from './error-messages';
 import { CashPage } from './features/cash/CashPage';
 import { FiadoPage } from './features/fiado/FiadoPage';
 import { type InventoryFocus, InventoryPage } from './features/inventory/InventoryPage';
-import { OrdersPage } from './features/orders/OrdersPage';
 import { findByBarcode } from './features/sales/barcode-lookup';
 import { SalesPage } from './features/sales/SalesPage';
 import type { ScanRequest } from './features/sales/useBarcodeSale';
@@ -32,10 +31,6 @@ export function App(): React.JSX.Element {
   const [activeCartId, setActiveCartId] = useState<string>('');
   const [salesScan, setSalesScan] = useState<ScanRequest | null>(null);
   const [inventoryFocus, setInventoryFocus] = useState<InventoryFocus | null>(null);
-  const [orderScan, setOrderScan] = useState<{
-    id: string;
-    nonce: number;
-  } | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback<Notify>((msg, kind = 'success', action) => {
@@ -71,7 +66,6 @@ export function App(): React.JSX.Element {
   /** Moving around by hand forgets whatever a scan had pointed at. */
   const go = useCallback((patch: Partial<NavigationState>) => {
     setInventoryFocus(null);
-    setOrderScan(null);
     setSalesScan(null);
     // What went wrong on the last screen does not matter on this one.
     setToast((prev) => (prev?.kind === 'error' ? null : prev));
@@ -117,10 +111,6 @@ export function App(): React.JSX.Element {
         case 'FILL_NEW_PRODUCT_BARCODE':
           goToInventory('product', { barcode });
           return true;
-        case 'ADD_TO_NEW_ORDER':
-          if (match) setOrderScan({ id: match.product.id, nonce: Date.now() });
-          else notify(`El código ${barcode} no está registrado.`, 'error');
-          return match !== null;
         default:
           if (!match) {
             goToInventory('product', { barcode });
@@ -181,7 +171,6 @@ export function App(): React.JSX.Element {
         <NavRail
           active={nav.tab}
           onSelect={(tab) => go({ tab })}
-          pendingOrders={data.orders.filter((o) => o.status === 'pending').length}
           cloudConfigured={Boolean(cloud?.configured)}
           cloudError={Boolean(cloud?.lastSyncError)}
           pendingUploads={data.health.pendingOutboxCount}
@@ -232,19 +221,6 @@ export function App(): React.JSX.Element {
                 onSelectSubTab={(fiado) => go({ fiado })}
                 customers={data.customers}
                 workers={data.workers}
-                {...shared}
-              />
-            )}
-            {nav.tab === 'orders' && (
-              <OrdersPage
-                subTab={nav.orders}
-                onSelectSubTab={(orders) => go({ orders })}
-                orders={data.orders}
-                customers={data.customers}
-                products={data.products}
-                activeCart={activeCart}
-                scannedProduct={orderScan}
-                onSwitchToSales={() => go({ tab: 'sales' })}
                 {...shared}
               />
             )}

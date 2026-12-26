@@ -17,7 +17,6 @@ import type {
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
-  OrderDto,
   PrepareProductInput,
   ProductDto,
   ProfitReportDto,
@@ -158,24 +157,6 @@ export interface PosRepositoryPort {
     workerId: string,
     nowIso: string,
   ): CustomerDto;
-
-  // Orders / Reservations
-  listOrders(): OrderDto[];
-  createOrder(
-    input: {
-      customerId: string | null;
-      dueAt: string;
-      note: string | null;
-      items: { productId: string; qtyMilli: Milli }[];
-    },
-    nowIso: string,
-  ): OrderDto;
-  updateOrderStatus(
-    orderId: string,
-    status: 'pending' | 'completed' | 'cancelled',
-    nowIso: string,
-  ): OrderDto;
-  loadOrderIntoCart(orderId: string, cartId: string, nowIso: string): CartDto;
 
   // Cash Cuts
   getActiveCashCut(): CashCutDto | null;

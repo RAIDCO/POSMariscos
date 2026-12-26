@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CartItemDto, ProductDto } from '../src/application/types';
 import { parseScaleAsciiFrame } from '../src/domain/hardware';
 import { errorMessage } from '../src/renderer/error-messages';
-import { formatCalendarDate } from '../src/renderer/format-time';
 import { describeAuditAction } from '../src/renderer/features/settings/audit-labels';
 import { findByBarcode, resolveScanAction } from '../src/renderer/features/sales/barcode-lookup';
 import { findShortage } from '../src/renderer/features/sales/cart-stock';
@@ -185,10 +184,5 @@ describe('Messages the worker sees', () => {
       label: 'PIN incorrecto: venta cancelada',
       denied: true,
     });
-  });
-
-  it('formats calendar dates without shifting the day across time zones', () => {
-    expect(formatCalendarDate('2026-11-05')).toMatch(/5/);
-    expect(formatCalendarDate('2026-11-05')).not.toMatch(/4/);
   });
 });

@@ -150,19 +150,6 @@ export const ACTIONS: Record<string, Action> = {
       concept: 'Hielo',
       workerId: s.worker.id,
     }),
-  order: (s, a, b, c) => {
-    const orders = s.service.listOrders();
-    const order = pick(orders, a);
-    if (!order || a % 3 === 0)
-      s.service.createOrder({
-        customerId: pick(s.service.listCustomers(), b)?.id ?? null,
-        dueAt: '2026-11-15',
-        note: null,
-        items: [{ productId: pick(s.service.listProducts(), b)!.id, qtyMilli: someQty(c) }],
-      });
-    else if (c % 2) s.service.loadOrderIntoCart(order.id, pick(s.service.listCarts(), b)!.id);
-    else s.service.updateOrderStatus(order.id, pick(['pending', 'completed', 'cancelled'], b)!);
-  },
   person: (s, a, b) => {
     const worker = pick(s.service.listWorkers(), a)!;
     if (b % 3 === 0) s.service.createWorker(`Persona ${a}`);

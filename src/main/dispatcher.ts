@@ -25,7 +25,6 @@ import {
   configureCloudSyncSchema,
   centsSchema,
   configurePrinterSchema,
-  createOrderSchema,
   dateRangeSchema,
   nonFiadoMethodSchema,
   priceListSchema,
@@ -95,7 +94,6 @@ export function buildBootstrapData({ service, store }: PosRuntime): PosBootstrap
     batches: service.listActiveBatches(),
     carts: service.listCarts(),
     customers: service.listCustomers(),
-    orders: service.listOrders(),
     sales: service.listSales(50),
     activeCashCut: service.getActiveCashCut(),
     cashCuts: service.listCashCuts(),
@@ -211,20 +209,6 @@ export async function dispatchPosMethod(
         .tuple([id, z.number().int().min(-MAX_CENTS).max(MAX_CENTS), id, id, id])
         .parse(rawArgs);
       return service.adjustFiadoBalance(customerId, deltaCents, reason, workerId, pin);
-    }
-    case 'createOrder': {
-      const [input] = z.tuple([createOrderSchema]).parse(rawArgs);
-      return service.createOrder(input);
-    }
-    case 'updateOrderStatus': {
-      const [orderId, status] = z
-        .tuple([id, z.enum(['pending', 'completed', 'cancelled'])])
-        .parse(rawArgs);
-      return service.updateOrderStatus(orderId, status);
-    }
-    case 'loadOrderIntoCart': {
-      const [orderId, cartId] = z.tuple([id, id]).parse(rawArgs);
-      return service.loadOrderIntoCart(orderId, cartId);
     }
     case 'openCashCut': {
       const [workerId, openingCashCents] = z.tuple([id, centsSchema]).parse(rawArgs);

@@ -16,7 +16,6 @@ import type {
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
-  OrderDto,
   ProductDto,
   ProfitReportDto,
   ReceivePurchaseInput,
@@ -33,7 +32,7 @@ import * as cartRepo from './repos/cart-repo';
 import * as cashRepo from './repos/cash-repo';
 import * as catalogRepo from './repos/catalog-repo';
 import * as cloudSyncRepo from './repos/cloud-sync-repo';
-import * as fiadoOrdersRepo from './repos/fiado-orders-repo';
+import * as fiadoRepo from './repos/fiado-repo';
 import * as inventoryRepo from './repos/inventory-repo';
 import * as outboxHelper from './repos/outbox-audit-helper';
 import { getProfitReport } from './repos/profit-repo';
@@ -54,7 +53,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
       .get() as { id: string; name: string } | undefined;
 
     let terminalId = 'term-caja-1';
-    let terminalName = 'Caja Principal - Mariscos';
+    let terminalName = 'Caja';
     if (existingTerminal) {
       terminalId = existingTerminal.id;
       terminalName = existingTerminal.name;
@@ -175,16 +174,16 @@ export class SqlitePosRepository implements PosRepositoryPort {
   }
 
   listCustomers(): CustomerDto[] {
-    return fiadoOrdersRepo.listCustomers(this.ctx);
+    return fiadoRepo.listCustomers(this.ctx);
   }
   upsertCustomer(
     input: { id?: string | undefined; name: string; phone?: string | null | undefined; alwaysWholesale: boolean },
     nowIso: string,
   ): CustomerDto {
-    return fiadoOrdersRepo.upsertCustomer(this.ctx, input, nowIso);
+    return fiadoRepo.upsertCustomer(this.ctx, input, nowIso);
   }
   getCustomerLedger(customerId: string): FiadoLedgerEntryDto[] {
-    return fiadoOrdersRepo.getCustomerLedger(this.ctx, customerId);
+    return fiadoRepo.getCustomerLedger(this.ctx, customerId);
   }
   recordFiadoPayment(
     customerId: string,
@@ -192,7 +191,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
     method: Exclude<PaymentMethod, 'fiado'>,
     nowIso: string,
   ): CustomerDto {
-    return fiadoOrdersRepo.recordFiadoPayment(this.ctx, customerId, amountCents, method, nowIso);
+    return fiadoRepo.recordFiadoPayment(this.ctx, customerId, amountCents, method, nowIso);
   }
   adjustFiadoBalance(
     customerId: string,
@@ -201,23 +200,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
     workerId: string,
     nowIso: string,
   ): CustomerDto {
-    return fiadoOrdersRepo.adjustFiadoBalance(this.ctx, customerId, deltaCents, reason, workerId, nowIso);
-  }
-
-  listOrders(): OrderDto[] {
-    return fiadoOrdersRepo.listOrders(this.ctx);
-  }
-  createOrder(
-    input: { customerId: string | null; dueAt: string; note: string | null; items: { productId: string; qtyMilli: Milli }[] },
-    nowIso: string,
-  ): OrderDto {
-    return fiadoOrdersRepo.createOrder(this.ctx, input, nowIso);
-  }
-  updateOrderStatus(orderId: string, status: 'pending' | 'completed' | 'cancelled', nowIso: string): OrderDto {
-    return fiadoOrdersRepo.updateOrderStatus(this.ctx, orderId, status, nowIso);
-  }
-  loadOrderIntoCart(orderId: string, cartId: string, nowIso: string): CartDto {
-    return fiadoOrdersRepo.loadOrderIntoCart(this.ctx, orderId, cartId, nowIso);
+    return fiadoRepo.adjustFiadoBalance(this.ctx, customerId, deltaCents, reason, workerId, nowIso);
   }
 
   getActiveCashCut(): CashCutDto | null {

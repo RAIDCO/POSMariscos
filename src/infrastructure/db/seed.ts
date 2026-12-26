@@ -232,7 +232,7 @@ export function seedMariscosDatabaseIfEmpty(
   );
 
   // 6. Customers (including wholesale restaurant & fiado customer)
-  const restElFaro = repo.upsertCustomer(
+  repo.upsertCustomer(
     {
       name: 'Mariscos El Faro (Restaurante)',
       phone: '449-310-1122',
@@ -253,20 +253,6 @@ export function seedMariscosDatabaseIfEmpty(
       name: 'Doña Rosa (Puesto Tianguis)',
       phone: '449-220-3344',
       alwaysWholesale: false,
-    },
-    nowIso,
-  );
-
-  // Seed one upcoming weekend order
-  repo.createOrder(
-    {
-      customerId: restElFaro.id,
-      dueAt: new Date(nowMs + 86_400_000).toISOString().slice(0, 10),
-      note: 'Entregar limpio en bolsas de 5 kg antes de las 9:00 AM',
-      items: [
-        { productId: camaronGrande.id, qtyMilli: 10000 },
-        { productId: cevichePescado.id, qtyMilli: 5000 },
-      ],
     },
     nowIso,
   );

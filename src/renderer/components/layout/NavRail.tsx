@@ -8,7 +8,6 @@ const NAV_ITEMS: { id: MainTab; label: string; art: LineArtId }[] = [
   { id: 'sales', label: 'Vender', art: 'basket' },
   { id: 'inventory', label: 'Inventario', art: 'fridge' },
   { id: 'fiado', label: 'Fiado', art: 'notebook' },
-  { id: 'orders', label: 'Pedidos', art: 'bag' },
   { id: 'cash', label: 'Caja', art: 'register' },
   { id: 'settings', label: 'Ajustes', art: 'dials' },
 ];
@@ -17,7 +16,6 @@ const NAV_ITEMS: { id: MainTab; label: string; art: LineArtId }[] = [
 export function NavRail({
   active,
   onSelect,
-  pendingOrders,
   cloudConfigured,
   cloudError,
   pendingUploads,
@@ -25,7 +23,6 @@ export function NavRail({
 }: {
   active: MainTab;
   onSelect: (tab: MainTab) => void;
-  pendingOrders: number;
   cloudConfigured: boolean;
   cloudError: boolean;
   pendingUploads: number;
@@ -40,7 +37,6 @@ export function NavRail({
       <nav aria-label="Secciones" className="flex flex-1 md:flex-col md:gap-1 md:px-2.5">
         {NAV_ITEMS.map((item) => {
           const isActive = item.id === active;
-          const badge = item.id === 'orders' && pendingOrders > 0 ? pendingOrders : null;
           return (
             <button
               key={item.id}
@@ -55,14 +51,6 @@ export function NavRail({
             >
               <LineArt name={item.art} filled={isActive} className="h-7 w-7 md:h-8 md:w-8" />
               {item.label}
-              {badge !== null && (
-                <span
-                  aria-label={`${badge} por entregar`}
-                  className="absolute top-1 right-[calc(50%-26px)] min-w-5 rounded-full bg-white px-1 text-center text-[13px] leading-5 font-bold text-fondo tabular-nums"
-                >
-                  {badge}
-                </span>
-              )}
             </button>
           );
         })}

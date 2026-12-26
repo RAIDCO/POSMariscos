@@ -25,7 +25,6 @@ import type {
   CustomerDto,
   FiadoLedgerEntryDto,
   HealthStatusDto,
-  OrderDto,
   ProductDto,
   ProfitReportDto,
   ReceivePurchaseInput,
@@ -250,17 +249,6 @@ export class PosService {
   adjustFiadoBalance(customerId: string, deltaCents: Cents, reason: string, workerId: string, pin: string): CustomerDto {
     this.requirePin(pin, 'adjust_fiado_balance', workerId, 'customer', customerId);
     return this.repo.adjustFiadoBalance(customerId, deltaCents, reason, workerId, this.clock.nowIso());
-  }
-
-  listOrders(): OrderDto[] { return this.repo.listOrders(); }
-  createOrder(input: { customerId: string | null; dueAt: string; note: string | null; items: { productId: string; qtyMilli: Milli }[] }): OrderDto {
-    return this.repo.createOrder(input, this.clock.nowIso());
-  }
-  updateOrderStatus(orderId: string, status: 'pending' | 'completed' | 'cancelled'): OrderDto {
-    return this.repo.updateOrderStatus(orderId, status, this.clock.nowIso());
-  }
-  loadOrderIntoCart(orderId: string, cartId: string): CartDto {
-    return this.repo.loadOrderIntoCart(orderId, cartId, this.clock.nowIso());
   }
 
   getActiveCashCut(): CashCutDto | null { return this.repo.getActiveCashCut(); }

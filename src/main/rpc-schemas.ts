@@ -119,20 +119,6 @@ export const upsertCustomerSchema = z.object({
   alwaysWholesale: z.boolean(),
 });
 
-export const createOrderSchema = z.object({
-  customerId: z.string().nullable(),
-  dueAt: z.string().min(1),
-  note: z.string().nullable(),
-  items: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        qtyMilli: qtySchema,
-      }),
-    )
-    .min(1),
-});
-
 export const configureCloudSyncSchema = z.object({
   supabaseUrl: z.string().nullable(),
   supabaseAnonKey: z.string().nullable(),

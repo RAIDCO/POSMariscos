@@ -112,7 +112,6 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     // "¿Cuánto hay?" opens from the product's card.
     expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' })).toBe(true);
     expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'fridges' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'orders', subTab: 'new_order' })).toBe(true);
     expect(isScaleActiveInScreen({ tab: 'settings' })).toBe(true);
 
     expect(isScaleActiveInScreen({ tab: 'fiado', subTab: 'accounts' })).toBe(false);
@@ -131,7 +130,6 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
     expect(action({ tab: 'inventory', subTab: 'adjust' })).toBe('SELECT_ADJUST_PRODUCT');
     expect(action({ tab: 'inventory', subTab: 'product' })).toBe('FILL_NEW_PRODUCT_BARCODE');
     expect(action({ tab: 'inventory', subTab: 'fridges' })).toBe('OPEN_PRODUCT');
-    expect(action({ tab: 'orders', subTab: 'new_order' })).toBe('ADD_TO_NEW_ORDER');
     expect(action({ tab: 'settings' })).toBe('TEST_SCANNER');
     expect(action({ tab: 'cash', subTab: 'cut' })).toBe('IGNORE');
   });

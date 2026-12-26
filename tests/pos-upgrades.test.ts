@@ -114,18 +114,6 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(service.listSales()[0]?.status).toBe('completed');
   });
 
-  it('adds up a product written twice in an order, and a closed order can be reopened', () => {
-    const { service, cart, shrimp } = createUpgradeTestContext();
-    const order = service.createOrder({
-      customerId: null,
-      dueAt: '2026-11-28T12:00:00.000Z',
-      note: null,
-      items: [1000, 2000].map((qtyMilli) => ({ productId: shrimp.id, qtyMilli })),
-    });
-    expect(service.loadOrderIntoCart(order.id, cart.id).items.map((i) => i.qtyMilli)).toEqual([3000]);
-    expect(service.updateOrderStatus(order.id, 'pending').status).toBe('pending');
-  });
-
   it('puts back the last removed line once, with the special price that already had the PIN', () => {
     const { service, worker, cart, shrimp } = createUpgradeTestContext();
     const line = service.upsertCartItem(cart.id, shrimp.id, null, 1500).items[0]!;
