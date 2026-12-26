@@ -18,7 +18,6 @@ export function connectedStore() {
       email: 'caja@tienda.mx',
       password: 'clave',
       workerId: store.worker.id,
-      pin: '1234',
       ...extra,
     });
   const pendingOf = (recordId: string) =>

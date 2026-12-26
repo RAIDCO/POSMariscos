@@ -3,7 +3,7 @@ import type { PosBootstrapData } from '../src/application/ipc-contract';
 import { createPosRuntime, dispatchPosMethod } from '../src/main/dispatcher';
 
 describe('Zod IPC Dispatcher & Seeded Mariscos Database', () => {
-  it('bootstraps 4 worker tabs, seeded mariscos catalog, fridges, and validates RPC arguments with Zod', async () => {
+  it('bootstraps 4 worker tabs, seeded mariscos catalog, and validates RPC arguments with Zod', async () => {
     const runtime = createPosRuntime(':memory:');
 
     const bootstrap = (await dispatchPosMethod(runtime, 'bootstrap', [])) as PosBootstrapData;
@@ -11,16 +11,11 @@ describe('Zod IPC Dispatcher & Seeded Mariscos Database', () => {
     expect(bootstrap.carts).toHaveLength(4);
     expect(bootstrap.products.length).toBeGreaterThanOrEqual(8);
 
-    // Every purchase shows up in the log by itself, with its date; nothing warns about age.
+    // When it last came in is written down by itself; nothing warns about age.
     const tilapia = bootstrap.products.find((p) => p.name.includes('Tilapia'))!;
-    expect(tilapia.fridgeName).toBe('Refri 2');
+    expect(tilapia.lastEntryAt).not.toBeNull();
     expect(tilapia).not.toHaveProperty('isAgingAlert');
-    const entry = bootstrap.stockMovements.find((m) => m.productId === tilapia.id)!;
-    expect(entry).toMatchObject({ kind: 'purchase', qtyMilli: 18000, at: tilapia.lastEntryAt });
     expect(bootstrap.demoData.present).toBe(true);
-
-    const pulpo = bootstrap.products.find((p) => p.name.includes('Pulpo'))!;
-    expect(pulpo.isLowStockAlert).toBe(true);
 
     await expect(dispatchPosMethod(runtime, 'constructor', [])).rejects.toThrow('Unknown');
 

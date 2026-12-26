@@ -19,17 +19,10 @@ export function createStore(startIso = '2026-11-10T15:00:00.000Z') {
 
   configureConnectionAndMigrate(db, clock.nowIso());
   const repo = new SqlitePosRepository(db, idGen);
-  const pin = new SqlitePinManager(db, clock, '1234');
+  const guard = new PinGuard(repo, new SqlitePinManager(db, clock, '1234'), clock);
   const printer = new EscPosReceiptPrinter(false);
-  const service = new PosService(repo, pin, printer, clock);
-  const store = new StoreService(
-    new SqliteStoreRepository(repo.ctx),
-    repo,
-    new PinGuard(repo, pin, clock),
-    pin,
-    printer,
-    clock,
-  );
+  const service = new PosService(repo, guard, printer, clock);
+  const store = new StoreService(new SqliteStoreRepository(repo.ctx), repo, printer, clock);
   const worker = service.createWorker('Mari');
   const cart = service.listCarts()[0]!;
   return {
@@ -37,6 +30,7 @@ export function createStore(startIso = '2026-11-10T15:00:00.000Z') {
     ctx: repo.ctx,
     clock,
     printer,
+    guard,
     service,
     store,
     worker,
@@ -50,7 +44,6 @@ export function createStore(startIso = '2026-11-10T15:00:00.000Z') {
         baseUnit: 'kg',
         retailPriceCents: 20_000,
         wholesalePriceCents: 18_000,
-        minStockMilli: 0,
         fastKey: true,
         ...extra,
       }),

@@ -33,5 +33,4 @@ export interface ConfigureCloudSyncInput {
   /** null or omitted keeps the saved password. */
   password?: string | null | undefined;
   workerId: string;
-  pin: string;
 }

@@ -1,5 +1,5 @@
 import type { StoreRepositoryPort } from '../../application/ports';
-import type { DemoDataStatusDto, FridgeDto, StockMovementDto } from '../../application/store-types';
+import type { DemoDataStatusDto } from '../../application/store-types';
 import type { PrepareProductInput } from '../../application/types';
 import type { DbContext } from './repos/outbox-audit-helper';
 import { prepareProduct } from './repos/prepare-product-repo';
@@ -9,18 +9,6 @@ import * as storeRepo from './repos/store-setup-repo';
 export class SqliteStoreRepository implements StoreRepositoryPort {
   constructor(private readonly ctx: DbContext) {}
 
-  listFridges(): FridgeDto[] {
-    return storeRepo.listFridges(this.ctx);
-  }
-  saveFridge(input: { id?: string | undefined; name: string }, nowIso: string): FridgeDto {
-    return storeRepo.saveFridge(this.ctx, input, nowIso);
-  }
-  archiveFridge(fridgeId: string, nowIso: string): void {
-    storeRepo.archiveFridge(this.ctx, fridgeId, nowIso);
-  }
-  setProductFridge(productId: string, fridgeId: string | null, nowIso: string): void {
-    storeRepo.setProductFridge(this.ctx, productId, fridgeId, nowIso);
-  }
   archiveProduct(productId: string, nowIso: string): void {
     storeRepo.archiveProduct(this.ctx, productId, nowIso);
   }
@@ -35,9 +23,6 @@ export class SqliteStoreRepository implements StoreRepositoryPort {
   }
   archiveWorker(workerId: string, nowIso: string): void {
     storeRepo.archiveWorker(this.ctx, workerId, nowIso);
-  }
-  listStockMovements(limit: number): StockMovementDto[] {
-    return storeRepo.listStockMovements(this.ctx, limit);
   }
   getDemoDataStatus(): DemoDataStatusDto {
     return storeRepo.getDemoDataStatus(this.ctx);

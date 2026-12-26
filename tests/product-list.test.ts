@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { PinAuthorizationError } from '../src/application/pos-service';
 import { knownIcon } from '../src/domain/product-icons';
 import {
   listedProductId,
@@ -32,8 +31,7 @@ describe('The product list of the shop', () => {
 
     const mojarra = service.listProducts().find((p) => p.name === 'Mojarra')!;
     expect(mojarra).toMatchObject({ retailPriceCents: 7500, baseUnit: 'kg', icon: 'mojarra' });
-    expect(mojarra.isLowStockAlert).toBe(false); // nobody has counted it
-    store.archiveProduct(mojarra.id, worker.id, '1234');
+    store.archiveProduct(mojarra.id, worker.id);
 
     expect(loadProductListOnce(ctx, clock.nowIso())).toBe(0);
     expect(service.listProducts()).toHaveLength(221);
@@ -48,7 +46,7 @@ describe('Selling a product for the first time', () => {
     return { ...store, find };
   };
 
-  it('asks for the price and the count once, without PIN, and then it sells', async () => {
+  it('asks for the price and the count once, and then it sells', async () => {
     const { store, service, worker, find, sell } = listed();
     const basa = find('Filete basa');
     expect(basa.retailPriceCents).toBe(0);
@@ -63,7 +61,7 @@ describe('Selling a product for the first time', () => {
     expect((await sell(basa.id, 2000)).totalCents).toBe(19_000);
     expect(service.listAuditLogs().some((a) => a.action === 'first_price')).toBe(true);
 
-    // From here on it is a normal product: the price takes the PIN and the count too.
+    // From here on it is a normal product: the price and the count are the owner's.
     expect(() => store.prepareProduct({ ...input, priceCents: 100 })).toThrow(
       'already has a price',
     );
@@ -83,18 +81,6 @@ describe('Selling a product for the first time', () => {
         printReceipt: false,
       }),
     ).rejects.toThrow('Product has no price: Filete basa');
-  });
-
-  it('takes its first price from the product form too, but not the second', () => {
-    const { service, find } = listed();
-    const save = (retailPriceCents: number) =>
-      service.upsertProduct({
-        ...find('Filete basa'),
-        retailPriceCents,
-        wholesalePriceCents: retailPriceCents,
-      });
-    expect(save(9000).retailPriceCents).toBe(9000);
-    expect(() => save(8000)).toThrow(PinAuthorizationError);
   });
 });
 
@@ -116,7 +102,7 @@ describe('Product photos', () => {
 
     // Saving something else leaves the photo alone.
     const before = queued();
-    expect(service.upsertProduct({ ...product, minStockMilli: 5 }).photoAt).toBe(saved.photoAt);
+    expect(service.upsertProduct({ ...product, name: 'Otro nombre' }).photoAt).toBe(saved.photoAt);
     expect(queued()).toBeGreaterThan(before);
     expect(service.upsertProduct({ ...product, photo: null }).photoAt).toBeNull();
     expect(await call('getProductPhotos', [product.id])).toEqual({});
@@ -124,11 +110,12 @@ describe('Product photos', () => {
 
   it('must be a small picture', async () => {
     const runtime = createPosRuntime(':memory:');
+    runtime.guard.enter('1234');
     const product = runtime.service.listProducts()[0]!;
     for (const photo of ['https://example.com/a.png', 'data:text/html;base64,AAAA', `${PHOTO}"`]) {
       await expect(
         dispatchPosMethod(runtime, 'upsertProduct', [{ ...product, photo }]),
-      ).rejects.toThrow();
+      ).rejects.toThrow('photo');
     }
   });
 });

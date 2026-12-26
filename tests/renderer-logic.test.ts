@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CartItemDto, ProductDto } from '../src/application/types';
 import { parseScaleAsciiFrame } from '../src/domain/hardware';
 import { errorMessage } from '../src/renderer/error-messages';
-import { describeAuditAction } from '../src/renderer/features/settings/audit-labels';
 import { findByBarcode, resolveScanAction } from '../src/renderer/features/sales/barcode-lookup';
 import { findShortage } from '../src/renderer/features/sales/cart-stock';
 import { evaluateCheckout, missingFor } from '../src/renderer/features/sales/checkout-payments';
@@ -17,15 +16,11 @@ function product(partial: Partial<ProductDto> & Pick<ProductDto, 'id' | 'baseUni
     categoryName: null,
     retailPriceCents: 10000,
     wholesalePriceCents: 9000,
-    minStockMilli: 0,
     fastKey: false,
     active: true,
     stockMilli: 10000,
-    fridgeId: null,
-    fridgeName: null,
     icon: null,
     photoAt: null,
-    isLowStockAlert: false,
     lastEntryAt: null,
     latestCostPerUnitCents: null,
     presentations: [],
@@ -163,7 +158,7 @@ describe('Scale frames', () => {
 describe('Messages the worker sees', () => {
   it('translates backend errors into Spanish and strips the Electron prefix', () => {
     expect(errorMessage(new Error("Error invoking remote method 'pos:rpc': Error: Invalid manager PIN"))).toBe(
-      'PIN incorrecto. Pide al encargado que lo escriba.',
+      'Esa no es la clave.',
     );
     expect(errorMessage(new Error('Insufficient stock: requested 2500, available 1250'))).toContain(
       'se pidieron 2.5 y hay 1.25',
@@ -178,11 +173,9 @@ describe('Messages the worker sees', () => {
     expect(errorMessage('Algo raro')).toBe('Algo raro');
   });
 
-  it('labels audit actions, including denied PIN attempts', () => {
-    expect(describeAuditAction('void_sale')).toEqual({ label: 'Venta cancelada', denied: false });
-    expect(describeAuditAction('void_sale:denied_invalid_pin')).toEqual({
-      label: 'PIN incorrecto: venta cancelada',
-      denied: true,
-    });
+  it('says who can do what a closed door refused', () => {
+    expect(errorMessage(new Error('Only the owner can do this'))).toBe(
+      'Eso lo hace el jefe. Toca Jefe y escribe la clave.',
+    );
   });
 });

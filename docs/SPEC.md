@@ -25,7 +25,6 @@ Invoicing (CFDI), card terminal integration, multiple wholesale tiers.
 - Sell by kg, piece, or presentation (box).
 - Payments: cash, transfer, mixed. Card later.
 - Fiado: no credit limit, ledger per customer, partial payments, statement.
-- Orders/reservations for a future date.
 - Fast-key grid, search, barcode. Ticket print optional.
 
 ### Products & inventory
@@ -33,19 +32,19 @@ Invoicing (CFDI), card terminal integration, multiple wholesale tiers.
 - Purchases: by weight, box (fixed), box (variable real weight), piece. Each creates a batch; cost per unit is derived.
 - Retail and wholesale price per product.
 - Inventory adjustments anytime with a reason.
-- No expiry dates and no aging warnings. Every entry and exit is logged automatically with its date and time (Inventario, Entradas y salidas).
-- Fridge per product, optional. A product needs only a name, a unit and a price; everything else can stay empty.
-- Low-stock list, bulk daily price update.
+- No expiry dates and no aging warnings. Every entry and exit is logged automatically with its date and time; no screen lists them.
+- A product needs only a name; everything else can stay empty.
+- One list (Productos) to add, take out, price and edit.
 
 ### Management
-- Cash cut with per-method totals, shrinkage report, suppliers + price history, profit reports, sales per worker, retail vs wholesale split, owner phone view, automatic backups.
+- Sold and earned by period, every sale with its ticket, cash drawer open/close with money in and out, automatic backups. Owner phone view later.
 
-### Security (manager PIN, no normal login)
-PIN required: void/delete sale, edit closed sale, line price override, large inventory correction, view cost/profit, edit fiado.
-No PIN: selling, quick "took for home" adjustments.
-- PIN verified in the **main process** only. Slow hash (argon2/bcrypt) + salt; lockout/backoff after N failures; attempts audit-logged.
+### Security (owner passcode, no normal login)
+The program opens on Vender alone. The owner types a passcode and their sections appear until they leave, ten idle minutes pass or the program closes (see ADR-20).
+- The session lives in the **main process**: every RPC method is marked `anyone` or `owner` in `METHOD_ACCESS`, and the dispatcher refuses the second kind while nobody is inside.
+- Passcode verified in the **main process** only. Slow hash (argon2/bcrypt) + salt; lockout/backoff after N failures; attempts audit-logged.
 - Every sensitive action -> `audit_log` (JSON before/after, worker, terminal) or it does not happen. `audit_log` is append-only.
-- Corrections = void + new sale, never in-place edits.
+- A sale is never edited: it is cancelled and rung up again.
 - Never ship the Supabase `service_role` key in the app; terminals use per-terminal auth + RLS.
 
 ## Engineering standards
@@ -54,7 +53,7 @@ No PIN: selling, quick "took for home" adjustments.
 - **Visual & Color Standard (sea green with blue, see ADR-17):** tokens live in `src/renderer/styles.css` (`@theme`).
   - **Surfaces:** cool white canvas `hielo #EDF4F6`, `surface #FFFFFF` panels, `sunk #E0EAEE` wells, dark green menu `fondo #06393D`. Borders over shadows.
   - **Ink:** navy ink `#0B2B3D` for text; `ink-muted #436070` for secondary text.
-  - **Pino `#005859` (dark sea green):** the one primary action per screen, active navigation, prices. **Azul `#1B5F8C`:** wholesale and fridges.
+  - **Pino `#005859` (dark sea green):** the one primary action per screen, active navigation, prices. **Azul `#1B5F8C`:** wholesale.
   - **Limón `#14764F`:** money coming in (Cobrar, change, abonos). **Mango `#8F5300`:** debt and practice mode. **Chile `#B3261E`:** danger and errors.
   - **Type:** Atkinson Hyperlegible Next (UI) and Big Shoulders Display (prices, totals, weights), bundled locally via `@fontsource-variable` so they work offline and under the CSP.
   - No dark or neon surfaces besides the menu; no all-caps labels. Animations only answer an action, under 250 ms, opacity and transform only.
@@ -79,8 +78,8 @@ No PIN: selling, quick "took for home" adjustments.
 | INV-04 | Voiding restores the exact batches consumed, once; voiding twice is a no-op |
 | INV-05 | Closed/voided sale never edited in place |
 | INV-06 | `customers.fiado_balance` = Σ fiado ledger rows (cache only) |
-| INV-07 | Every PIN-gated action writes an audit row or doesn't happen |
-| INV-08 | No PIN-gated action succeeds without a valid PIN |
+| INV-07 | Every refused owner action writes an audit row |
+| INV-08 | No owner action succeeds without the owner inside or a valid passcode |
 | INV-09 | FIFO consumes oldest batch first; a sale spanning batches records all |
 | INV-10 | `0 <= remaining_qty <= initial_qty` |
 | INV-11 | No floats for money or quantities |

@@ -27,7 +27,7 @@ export function getSaleById(ctx: DbContext, saleId: string): SaleDto | null {
     .prepare(
       `SELECT s.id, s.terminal_id, s.folio, s.worker_id, w.name AS worker_name,
               s.customer_id, cu.name AS customer_name, s.price_list, s.total_cents,
-              s.status, s.voided_reason, s.voided_at, s.replaces_sale_id, s.created_at
+              s.status, s.voided_reason, s.voided_at, s.created_at
        FROM sales s
        JOIN workers w ON w.id = s.worker_id
        LEFT JOIN customers cu ON cu.id = s.customer_id
@@ -47,7 +47,6 @@ export function getSaleById(ctx: DbContext, saleId: string): SaleDto | null {
         status: 'completed' | 'voided';
         voided_reason: string | null;
         voided_at: string | null;
-        replaces_sale_id: string | null;
         created_at: string;
       }
     | undefined;
@@ -116,7 +115,6 @@ export function getSaleById(ctx: DbContext, saleId: string): SaleDto | null {
     status: row.status,
     voidedReason: row.voided_reason,
     voidedAt: row.voided_at,
-    replacesSaleId: row.replaces_sale_id,
     createdAt: row.created_at,
     items,
     payments,

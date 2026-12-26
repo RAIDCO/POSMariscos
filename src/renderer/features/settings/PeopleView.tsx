@@ -27,10 +27,10 @@ export function PeopleView({
   };
 
   return (
-    <Panel className="mx-auto max-w-xl p-5 sm:p-6">
-      <h2 className="text-lg font-extrabold text-ink">Quién atiende</h2>
+    <Panel className="p-5 sm:p-6">
+      <h2 className="text-lg font-extrabold text-ink">Quién vende</h2>
       <p className="mt-1 text-sm text-ink-muted">
-        Cada persona tiene su propia cuenta en Vender, para atender a varios clientes a la vez.
+        Cada quien tiene su propia cuenta en Vender.
       </p>
       <ul className="mt-4">
         {workers.map((w) => (

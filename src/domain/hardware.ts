@@ -77,37 +77,24 @@ export function extractSerialFrames(
   return { frames, remainder };
 }
 
-export type ActivePosScreenContext =
-  | { tab: 'sales' }
-  | {
-      tab: 'inventory';
-      subTab: 'fridges' | 'catalog' | 'log' | 'purchase' | 'adjust' | 'prices' | 'product';
-    }
-  | { tab: 'fiado'; subTab: 'accounts' | 'customer' }
-  | { tab: 'cash'; subTab: 'cut' | 'sales' | 'profit' }
-  | { tab: 'settings' };
+/** The sections of the program. Everything but selling belongs to the owner. */
+export type Screen = 'sales' | 'products' | 'history' | 'cash' | 'fiado' | 'settings';
 
 export type BarcodeRoutingDecision =
   | { action: 'ADD_TO_ACTIVE_CART'; barcode: string }
-  | { action: 'SELECT_PURCHASE_PRODUCT'; barcode: string }
-  | { action: 'SELECT_ADJUST_PRODUCT'; barcode: string }
-  | { action: 'OPEN_PRODUCT'; barcode: string }
-  | { action: 'FILL_NEW_PRODUCT_BARCODE'; barcode: string }
+  | { action: 'FIND_PRODUCT'; barcode: string }
   | { action: 'TEST_SCANNER'; barcode: string }
   | { action: 'IGNORE'; reason: string };
 
 /** The scale is only asked for its weight on screens where something gets weighed. */
-export function isScaleActiveInScreen(ctx: ActivePosScreenContext): boolean {
-  if (ctx.tab === 'sales' || ctx.tab === 'settings') return true;
-  // From the fridges and the list a product can be weighed to say how much there is.
-  if (ctx.tab === 'inventory') return !['log', 'prices', 'product'].includes(ctx.subTab);
-  return false;
+export function isScaleActiveInScreen(screen: Screen): boolean {
+  return screen === 'sales' || screen === 'products' || screen === 'settings';
 }
 
 /** What scanning a barcode does, depending on the screen that is open. */
 export function resolveBarcodeScanRouting(
   rawBarcode: string,
-  ctx: ActivePosScreenContext,
+  screen: Screen,
 ): BarcodeRoutingDecision {
   const barcode = rawBarcode.trim();
   if (barcode.length < 3)
@@ -116,17 +103,12 @@ export function resolveBarcodeScanRouting(
       reason: 'El código salió demasiado corto. Pásalo otra vez.',
     };
 
-  if (ctx.tab === 'sales') return { action: 'ADD_TO_ACTIVE_CART', barcode };
-  if (ctx.tab === 'inventory') {
-    if (ctx.subTab === 'purchase') return { action: 'SELECT_PURCHASE_PRODUCT', barcode };
-    if (ctx.subTab === 'adjust') return { action: 'SELECT_ADJUST_PRODUCT', barcode };
-    if (ctx.subTab === 'product') return { action: 'FILL_NEW_PRODUCT_BARCODE', barcode };
-    return { action: 'OPEN_PRODUCT', barcode };
-  }
-  if (ctx.tab === 'settings') return { action: 'TEST_SCANNER', barcode };
+  if (screen === 'sales') return { action: 'ADD_TO_ACTIVE_CART', barcode };
+  if (screen === 'products') return { action: 'FIND_PRODUCT', barcode };
+  if (screen === 'settings') return { action: 'TEST_SCANNER', barcode };
   return {
     action: 'IGNORE',
-    reason: 'Para usar el lector, abre Vender o Inventario.',
+    reason: 'Para usar el lector, abre Vender o Productos.',
   };
 }
 

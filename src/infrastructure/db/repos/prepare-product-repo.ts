@@ -3,7 +3,7 @@ import { assertInt } from '../../../domain/money';
 import { adjustInventory } from './inventory-repo';
 import { type DbContext, recordAudit } from './outbox-audit-helper';
 
-/** First price and first count of a product, together or apart. Later changes go through the PIN. */
+/** First price and first count of a product, together or apart. Later changes are the owner's. */
 export function prepareProduct(ctx: DbContext, input: PrepareProductInput, nowIso: string): void {
   const { productId, workerId, priceCents, stockMilli } = input;
   ctx.db.transaction(() => {
@@ -45,7 +45,7 @@ export function prepareProduct(ctx: DbContext, input: PrepareProductInput, nowIs
         qtyDeltaMilli: stockMilli,
         reason: 'count_fix',
       } as const;
-      adjustInventory(ctx, { ...count, note: 'Primer conteo' }, false, nowIso);
+      adjustInventory(ctx, { ...count, note: 'Primer conteo' }, nowIso, false);
     }
   })();
 }

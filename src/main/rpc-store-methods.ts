@@ -1,32 +1,31 @@
 import { z } from 'zod';
+import type { PinGuard } from '../application/pin-guard';
 import type { PosService } from '../application/pos-service';
 import type { StoreService } from '../application/store-service';
-import { cashMovementSchema, fridgeSchema, prepareProductSchema } from './rpc-schemas';
+import { cashMovementSchema, prepareProductSchema } from './rpc-schemas';
 
 const id = z.string().min(1);
 const workerName = z.string().trim().min(1).max(60);
 
-type Handler = (services: { service: PosService; store: StoreService }, args: unknown[]) => unknown;
+type Handler = (
+  services: { service: PosService; store: StoreService; guard: PinGuard },
+  args: unknown[],
+) => unknown;
 
-/** Requests about arranging the store. Sales, stock and money live in dispatcher.ts. */
+/** Requests about the owner and arranging the store. Sales, stock and money: dispatcher.ts. */
 export const storeRpcMethods: Record<string, Handler> = {
-  saveFridge: ({ store }, args) => {
-    const [input] = z.tuple([fridgeSchema]).parse(args);
-    return store.saveFridge(input);
-  },
-  archiveFridge: ({ store }, args) => {
-    const [fridgeId] = z.tuple([id]).parse(args);
-    store.archiveFridge(fridgeId);
+  enterAsOwner: ({ guard }, args) => {
+    const [pin] = z.tuple([id]).parse(args);
+    guard.enter(pin);
     return null;
   },
-  setProductFridge: ({ store }, args) => {
-    const [productId, fridgeId] = z.tuple([id, id.nullable()]).parse(args);
-    store.setProductFridge(productId, fridgeId);
+  leaveOwner: ({ guard }) => {
+    guard.leave();
     return null;
   },
   archiveProduct: ({ store }, args) => {
-    const [productId, workerId, pin] = z.tuple([id, id, id]).parse(args);
-    store.archiveProduct(productId, workerId, pin);
+    const [productId, workerId] = z.tuple([id, id]).parse(args);
+    store.archiveProduct(productId, workerId);
     return null;
   },
   getProductPhotos: ({ store }, args) => {
@@ -47,18 +46,13 @@ export const storeRpcMethods: Record<string, Handler> = {
     store.archiveWorker(workerId);
     return null;
   },
-  openSetup: ({ store }, args) => {
-    const [pin] = z.tuple([id]).parse(args);
-    store.openSetup(pin);
-    return null;
-  },
   clearDemoData: ({ store }, args) => {
-    const [workerId, pin] = z.tuple([id, id]).parse(args);
-    return store.clearDemoData(workerId, pin);
+    const [workerId] = z.tuple([id]).parse(args);
+    return store.clearDemoData(workerId);
   },
-  changeManagerPin: ({ store }, args) => {
+  changeManagerPin: ({ guard }, args) => {
     const [currentPin, newPin] = z.tuple([id, z.string().regex(/^\d{4,8}$/)]).parse(args);
-    return store.changeManagerPin(currentPin, newPin);
+    return guard.changePin(currentPin, newPin);
   },
   openCashDrawer: ({ store }, args) => {
     const [workerId] = z.tuple([id]).parse(args);

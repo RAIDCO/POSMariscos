@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SaleDto } from '../src/application/types';
 import {
-  type ActivePosScreenContext,
+  type Screen,
   applyContainerTare,
   createScaleFrameReader,
   createScaleStabilityTracker,
@@ -106,32 +106,23 @@ describe('Torrey PCR Series & Hardware Peripherals', () => {
   });
 
   it('asks the scale for its weight only on screens where something is weighed', () => {
-    expect(isScaleActiveInScreen({ tab: 'sales' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'purchase' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'adjust' })).toBe(true);
-    // "¿Cuánto hay?" opens from the product's card.
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'catalog' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'fridges' })).toBe(true);
-    expect(isScaleActiveInScreen({ tab: 'settings' })).toBe(true);
-
-    expect(isScaleActiveInScreen({ tab: 'fiado', subTab: 'accounts' })).toBe(false);
-    expect(isScaleActiveInScreen({ tab: 'cash', subTab: 'cut' })).toBe(false);
-    expect(isScaleActiveInScreen({ tab: 'inventory', subTab: 'prices' })).toBe(false);
+    const asked = (['sales', 'products', 'history', 'cash', 'fiado', 'settings'] as Screen[]).filter(
+      isScaleActiveInScreen,
+    );
+    expect(asked).toEqual(['sales', 'products', 'settings']);
   });
 
   it('routes each scan according to the open screen', () => {
     const code = '7501055300018';
-    const action = (ctx: ActivePosScreenContext) => resolveBarcodeScanRouting(code, ctx).action;
-    expect(resolveBarcodeScanRouting(` ${code} `, { tab: 'sales' })).toEqual({
+    const action = (screen: Screen) => resolveBarcodeScanRouting(code, screen).action;
+    expect(resolveBarcodeScanRouting(` ${code} `, 'sales')).toEqual({
       action: 'ADD_TO_ACTIVE_CART',
       barcode: code,
     });
-    expect(action({ tab: 'inventory', subTab: 'purchase' })).toBe('SELECT_PURCHASE_PRODUCT');
-    expect(action({ tab: 'inventory', subTab: 'adjust' })).toBe('SELECT_ADJUST_PRODUCT');
-    expect(action({ tab: 'inventory', subTab: 'product' })).toBe('FILL_NEW_PRODUCT_BARCODE');
-    expect(action({ tab: 'inventory', subTab: 'fridges' })).toBe('OPEN_PRODUCT');
-    expect(action({ tab: 'settings' })).toBe('TEST_SCANNER');
-    expect(action({ tab: 'cash', subTab: 'cut' })).toBe('IGNORE');
+    expect(action('products')).toBe('FIND_PRODUCT');
+    expect(action('settings')).toBe('TEST_SCANNER');
+    expect(action('cash')).toBe('IGNORE');
+    expect(resolveBarcodeScanRouting('12', 'sales').action).toBe('IGNORE');
   });
 });
 
@@ -149,7 +140,6 @@ const sampleSale: SaleDto = {
   createdAt: '2026-10-25T12:00:00.000Z',
   voidedReason: null,
   voidedAt: null,
-  replacesSaleId: null,
   items: [
     {
       id: 'item-1',

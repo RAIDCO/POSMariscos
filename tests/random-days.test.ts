@@ -1,10 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { formatCashCutTicketText, formatSaleTicketText } from '../src/application/ticket-format';
+import { formatSaleTicketText } from '../src/application/ticket-format';
 import { divRoundHalfUp, lineTotal } from '../src/domain/money';
 import { errorMessage } from '../src/renderer/error-messages';
 import { createStore } from './helpers';
-import { PIN, row, rows, ACTIONS, type Shop, type Step } from './random-shop';
+import { row, rows, ACTIONS, type Shop, type Step } from './random-shop';
 
 /**
  * Days at the shop made of random things done in a random order, mistakes included. Whatever
@@ -77,10 +77,10 @@ function checkBooks(s: Shop): void {
     expect(cart.items.reduce((sum, i) => sum + i.lineTotalCents, 0)).toBe(cart.totalCents);
 }
 
-/** Profit = sold - cost - waste, counting only the sales that stand. */
+/** Profit = sold - cost, counting only the sales that stand. */
 function checkProfit(s: Shop): void {
   const sales = s.service.listSales(1000);
-  const profit = s.service.getProfitReport(PIN, s.worker.id);
+  const profit = s.service.getProfitReport();
   const standing = sales.filter((x) => x.status === 'completed');
   const cost = rows<{ q: number; c: number }>(
     s,
@@ -90,9 +90,6 @@ function checkProfit(s: Shop): void {
   ).reduce((sum, r) => sum + divRoundHalfUp(r.q * r.c, 1000), 0);
   expect(profit.totalRevenueCents).toBe(standing.reduce((sum, x) => sum + x.totalCents, 0));
   expect(profit.costOfGoodsSoldCents).toBe(cost);
-  expect(profit.salesByWorker.reduce((sum, w) => sum + w.totalCents, 0)).toBe(
-    profit.totalRevenueCents,
-  );
 }
 
 function newShop(): Shop {
@@ -103,7 +100,7 @@ function newShop(): Shop {
   s.addProduct('Salsa Ñora & «Doña Mari» 500 ml, la que pica');
   for (const p of s.service.listProducts()) s.buy(p.id, 40_000);
   const rosa = s.service.upsertCustomer({ name: 'Doña Rosa', alwaysWholesale: false });
-  s.service.adjustFiadoBalance(rosa.id, 30_000, 'Debía de antes', s.worker.id, PIN);
+  s.service.adjustFiadoBalance(rosa.id, 30_000, 'Debía de antes', s.worker.id);
   s.service.upsertCustomer({ name: 'El Faro', alwaysWholesale: true });
   return s;
 }
@@ -155,9 +152,6 @@ describe('Random days at the shop', () => {
           checkProfit(s);
           for (const sale of s.service.listSales(20))
             for (const line of formatSaleTicketText(sale).split('\n'))
-              expect(line.length).toBeLessThanOrEqual(32);
-          for (const cut of s.service.listCashCuts())
-            for (const line of formatCashCutTicketText(cut).split('\n'))
               expect(line.length).toBeLessThanOrEqual(32);
         } finally {
           s.db.close();

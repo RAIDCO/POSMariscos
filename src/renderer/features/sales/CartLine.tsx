@@ -82,7 +82,7 @@ export function CartLine({
             <button
               type="button"
               onClick={onEditPrice}
-              title="Precio especial (pide PIN)"
+              title="Poner un precio especial"
               className={`${CHANGEABLE} ${special ? 'text-mango' : 'text-ink-muted'}`}
             >
               <span className="font-normal">a </span>
@@ -101,8 +101,7 @@ export function CartLine({
 
         {exceedsStock && (
           <div className="mt-1 text-[13px] font-bold text-chile">
-            Solo hay {formatQty(item.availableStockMilli, item.baseUnit)}. Baja la cantidad o
-            registra la compra.
+            Solo hay {formatQty(item.availableStockMilli, item.baseUnit)}. Baja la cantidad.
           </div>
         )}
       </div>

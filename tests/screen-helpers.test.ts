@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { knownIcon, PRODUCT_ICONS, suggestIcon } from '../src/domain/product-icons';
 import { cropSquare, dragFraming, WHOLE } from '../src/renderer/components/photo/crop';
 import { pressKey } from '../src/renderer/components/ui/NumPad';
-import { draftFromProduct, draftToInput } from '../src/renderer/features/inventory/product-draft';
+import type { ProductDto } from '../src/application/types';
+import { searchProducts } from '../src/renderer/components/products/product-search';
+import { isSoldOut, stockLine } from '../src/renderer/components/products/readiness';
+import { draftFromProduct, draftToInput } from '../src/renderer/features/products/product-draft';
 import { suggestCash } from '../src/renderer/features/sales/checkout-payments';
 import { rangeOfDays } from '../src/renderer/format-time';
 
@@ -60,19 +63,70 @@ describe('days in the store', () => {
   });
 });
 
-describe('new product', () => {
-  it('can be saved before knowing the price, which then needs no PIN', () => {
-    const input = draftToInput({ ...draftFromProduct(null, ''), name: 'Jaiba' }, undefined);
-    expect(input.retailPriceCents).toBe(0);
-    expect(input.photo).toBeUndefined();
+const octopus: ProductDto = {
+  id: 'pulpo',
+  name: 'Pulpo cocido',
+  barcode: '750100',
+  categoryId: null,
+  categoryName: 'Pulpo',
+  baseUnit: 'kg',
+  retailPriceCents: 340_00,
+  wholesalePriceCents: 310_50,
+  fastKey: true,
+  active: true,
+  icon: 'octopus',
+  photoAt: null,
+  stockMilli: 7500,
+  lastEntryAt: '2026-12-20T15:00:00.000Z',
+  latestCostPerUnitCents: null,
+  presentations: [],
+};
+
+describe('product form', () => {
+  const input = (change: Partial<ReturnType<typeof draftFromProduct>>, of: ProductDto | null) =>
+    draftToInput({ ...draftFromProduct(of, ''), ...change }, of, 'w1');
+
+  it('needs only a name to register one', () => {
+    const jaiba = input({ name: ' Jaiba ' }, null);
+    expect(jaiba).toMatchObject({ name: 'Jaiba', retailPriceCents: 0, barcode: null });
+    expect(jaiba.id).toBeUndefined();
+    expect(jaiba.photo).toBeUndefined();
+    expect(jaiba.countedMilli).toBeUndefined();
   });
 
-  it('needs only a name and a price: fridge, code and the rest stay empty', () => {
-    const draft = { ...draftFromProduct(null, ''), name: 'Jaiba', retail: '180' };
-    const input = draftToInput(draft, undefined);
-    expect(input.name).toBe('Jaiba');
-    expect(input.fridgeId ?? null).toBeNull();
-    expect(input.barcode ?? null).toBeNull();
+  it('saves the same thing it opened with, without counting anything again', () => {
+    const same = input({}, octopus);
+    expect(same).toMatchObject({ retailPriceCents: 340_00, wholesalePriceCents: 310_50 });
+    expect(same.countedMilli).toBeUndefined();
+    expect(same.presentations).toBeUndefined();
+  });
+
+  it('corrects the stock only when somebody writes another amount', () => {
+    expect(input({ stock: '6.25' }, octopus).countedMilli).toBe(6250);
+    expect(input({ stock: '0' }, octopus).countedMilli).toBe(0);
+    expect(input({ stock: '' }, octopus).countedMilli).toBeUndefined();
+    expect(input({ name: 'Jaiba', stock: '3' }, null).countedMilli).toBe(3000);
+    expect(() => input({ stock: 'mucho' }, octopus)).toThrow('Invalid quantity');
+  });
+
+  it('without a wholesale price uses the normal one', () => {
+    expect(input({ wholesale: '' }, octopus).wholesalePriceCents).toBe(340_00);
+  });
+});
+
+describe('product list', () => {
+  it('finds by name without accents and by barcode', () => {
+    expect(searchProducts([octopus], 'PÚLPO coc')).toHaveLength(1);
+    expect(searchProducts([octopus], '750100')).toHaveLength(1);
+    expect(searchProducts([octopus], 'jaiba')).toHaveLength(0);
+  });
+
+  it('tells sold out apart from never counted', () => {
+    const none = { ...octopus, stockMilli: 0 };
+    expect([isSoldOut(none), stockLine(none)]).toEqual([true, 'Se acabó']);
+    const never = { ...none, lastEntryAt: null };
+    expect([isSoldOut(never), stockLine(never)]).toEqual([false, 'Sin contar']);
+    expect(stockLine(octopus)).toBe('Hay 7.5 kg');
   });
 });
 

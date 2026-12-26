@@ -52,9 +52,8 @@ export function completeSaleTransaction(
       .prepare(
         `INSERT INTO sales (
            id, terminal_id, folio, worker_id, customer_id,
-           price_list, total_cents, status, replaces_sale_id,
-           created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`,
+           price_list, total_cents, status, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)`,
       )
       .run(
         saleId,
@@ -64,7 +63,6 @@ export function completeSaleTransaction(
         cart.customerId,
         cart.priceList,
         totalCents,
-        input.replacesSaleId ?? null,
         nowIso,
         nowIso,
       );

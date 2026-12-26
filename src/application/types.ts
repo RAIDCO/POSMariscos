@@ -35,43 +35,17 @@ export interface ProductDto {
   baseUnit: BaseUnit;
   retailPriceCents: Cents;
   wholesalePriceCents: Cents;
-  minStockMilli: Milli;
   fastKey: boolean;
   active: boolean;
-  /** Which fridge it lives in; null when nobody said. */
-  fridgeId: string | null;
-  fridgeName: string | null;
   /** Chosen drawing; null leaves the picture blank. */
   icon: string | null;
   /** When its photo was taken, or null without one. The photo is asked for apart. */
   photoAt: string | null;
   stockMilli: Milli;
-  isLowStockAlert: boolean;
   /** When stock last came in; null while nobody has said how much there is. */
   lastEntryAt: string | null;
   latestCostPerUnitCents: Cents | null;
   presentations: PresentationDto[];
-}
-
-export interface BatchDto {
-  id: string;
-  productId: string;
-  productName: string;
-  baseUnit: BaseUnit;
-  purchaseId: string | null;
-  presentationId: string | null;
-  presentationName: string | null;
-  receivedAt: string;
-  initialQtyMilli: Milli;
-  remainingQtyMilli: Milli;
-  costTotalCents: Cents;
-  costPerUnitCents: Cents;
-}
-
-export interface SupplierDto {
-  id: string;
-  name: string;
-  phone: string | null;
 }
 
 export interface CustomerDto {
@@ -161,7 +135,6 @@ export interface SaleDto {
   status: 'completed' | 'voided';
   voidedReason: string | null;
   voidedAt: string | null;
-  replacesSaleId: string | null;
   createdAt: string;
   items: SaleItemDto[];
   payments: PaymentDto[];
@@ -198,17 +171,11 @@ export interface CashCutDto {
 
 export interface ProfitReportDto {
   totalRevenueCents: Cents;
-  retailRevenueCents: Cents;
-  wholesaleRevenueCents: Cents;
   costOfGoodsSoldCents: Cents;
   /** Sold without anybody having written down its cost. */
   revenueWithoutCostCents: Cents;
-  grossProfitCents: Cents;
   shrinkageCostCents: Cents;
   netAfterShrinkageCents: Cents;
-  salesCount: number;
-  voidedCount: number;
-  salesByWorker: { workerId: string; workerName: string; salesCount: number; totalCents: Cents }[];
 }
 
 export interface HealthStatusDto {
@@ -238,14 +205,12 @@ export interface CompleteSaleInput {
   cartId: string;
   payments: { method: PaymentMethod; amountCents: Cents }[];
   printReceipt?: boolean | undefined;
-  replacesSaleId?: string | undefined;
 }
 
 export interface VoidSaleInput {
   saleId: string;
   reason: string;
   workerId: string;
-  pin: string;
 }
 
 export interface ReceivePurchaseLineInput {
@@ -256,7 +221,6 @@ export interface ReceivePurchaseLineInput {
 }
 
 export interface ReceivePurchaseInput {
-  supplierId?: string | null | undefined;
   lines: ReceivePurchaseLineInput[];
 }
 
@@ -266,7 +230,6 @@ export interface AdjustInventoryInput {
   reason: AdjustmentReason;
   note?: string | undefined;
   workerId: string;
-  pin?: string | undefined;
 }
 
 export interface UpsertProductInput {
@@ -277,16 +240,15 @@ export interface UpsertProductInput {
   baseUnit: BaseUnit;
   retailPriceCents: Cents;
   wholesalePriceCents: Cents;
-  minStockMilli: Milli;
   fastKey: boolean;
-  /** Omitted keeps the current fridge / picture; null clears it. */
-  fridgeId?: string | null | undefined;
+  /** Omitted keeps the current picture; null clears it. */
   icon?: string | null | undefined;
   /** A small picture as a data URL. */
   photo?: string | null | undefined;
-  /** Only needed when the price of an existing product changes. */
+  /** How much somebody counted. The difference with the books is written down as a correction. */
+  countedMilli?: Milli | undefined;
+  /** Who changes the price or the stock. */
   workerId?: string | undefined;
-  pin?: string | undefined;
   presentations?:
     | {
         id?: string | undefined;
@@ -295,12 +257,6 @@ export interface UpsertProductInput {
         barcode?: string | null | undefined;
       }[]
     | undefined;
-}
-
-export interface BulkPriceUpdateInput {
-  pin: string;
-  workerId: string;
-  updates: { productId: string; retailPriceCents: Cents; wholesalePriceCents: Cents }[];
 }
 
 /** What a product still needs before its first sale. Each one can be said only once this way. */

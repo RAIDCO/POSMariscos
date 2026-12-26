@@ -1,12 +1,10 @@
 import type { Cents, Milli } from '../domain/money';
 import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
-import type { DateRangeInput, DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
+import type { DateRangeInput, DemoDataStatusDto } from './store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
-  BatchDto,
-  BulkPriceUpdateInput,
   CartDto,
   CashCutDto,
   CategoryDto,
@@ -22,7 +20,6 @@ import type {
   ProfitReportDto,
   ReceivePurchaseInput,
   SaleDto,
-  SupplierDto,
   SyncResultDto,
   UpsertProductInput,
   WorkerDto,
@@ -50,7 +47,6 @@ export interface PinPort {
 
 export interface ReceiptPrinterPort {
   printSaleReceipt(sale: SaleDto): Promise<PrintResultDto>;
-  printCashCut(cut: CashCutDto): Promise<PrintResultDto>;
   printTestTicket?(terminalName: string): Promise<PrintResultDto>;
   openCashDrawer?(): Promise<PrintResultDto>;
   getConfig?(): PrinterConfigDto;
@@ -79,22 +75,10 @@ export interface PosRepositoryPort {
   createCategory(name: string): CategoryDto;
   listProducts(): ProductDto[];
   upsertProduct(input: UpsertProductInput, nowIso: string): ProductDto;
-  bulkUpdatePrices(
-    updates: BulkPriceUpdateInput['updates'],
-    workerId: string,
-    nowIso: string,
-  ): void;
 
-  // Suppliers, Purchases & Batches
-  listSuppliers(): SupplierDto[];
-  createSupplier(name: string, phone: string | null, nowIso: string): SupplierDto;
-  listActiveBatches(): BatchDto[];
+  // Stock
   receivePurchase(input: ReceivePurchaseInput, nowIso: string): { purchaseId: string; batchIds: string[] };
-  adjustInventory(
-    input: AdjustInventoryInput,
-    pinUsed: boolean,
-    nowIso: string,
-  ): void;
+  adjustInventory(input: AdjustInventoryInput, nowIso: string): void;
 
   // Carts (Worker Tabs)
   listCarts(): CartDto[];
@@ -129,10 +113,6 @@ export interface PosRepositoryPort {
     workerId: string,
     nowIso: string,
   ): SaleDto;
-  voidSaleIntoCart(
-    input: { saleId: string; reason: string; workerId: string; targetCartId: string },
-    nowIso: string,
-  ): { voidedSale: SaleDto; cart: CartDto };
   listSales(limit?: number): SaleDto[];
   listSalesInRange(fromIso: string, toIso: string): SaleDto[];
   getSaleById(saleId: string): SaleDto | null;
@@ -184,24 +164,19 @@ export interface PosRepositoryPort {
   createBackup(nowIso: string): { backupPath: string; createdAt: string };
   syncPendingOutbox(nowIso: string): Promise<SyncResultDto>;
   configureCloudSync(
-    input: Omit<ConfigureCloudSyncInput, 'pin'>,
+    input: ConfigureCloudSyncInput,
     nowIso: string,
   ): Promise<CloudSyncStatusDto>;
   testCloudConnection(): Promise<CloudConnectionTestResultDto>;
 }
 
-/** How the store is arranged: fridges, people, ticket data, the stock log and sample data. */
+/** How the store is arranged: its products, people and sample data. */
 export interface StoreRepositoryPort {
-  listFridges(): FridgeDto[];
-  saveFridge(input: { id?: string | undefined; name: string }, nowIso: string): FridgeDto;
-  archiveFridge(fridgeId: string, nowIso: string): void;
-  setProductFridge(productId: string, fridgeId: string | null, nowIso: string): void;
   archiveProduct(productId: string, nowIso: string): void;
   getProductPhotos(productIds: readonly string[]): Record<string, string>;
   prepareProduct(input: PrepareProductInput, nowIso: string): void;
   renameWorker(workerId: string, name: string, nowIso: string): void;
   archiveWorker(workerId: string, nowIso: string): void;
-  listStockMovements(limit: number): StockMovementDto[];
   getDemoDataStatus(): DemoDataStatusDto;
   clearDemoData(): void;
 }

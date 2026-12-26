@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { ClockPort, IdGenPort } from '../src/application/ports';
+import { PinGuard } from '../src/application/pin-guard';
 import { PosService } from '../src/application/pos-service';
 import { configureConnectionAndMigrate } from '../src/infrastructure/db/migrations';
 import { SqlitePosRepository } from '../src/infrastructure/db/sqlite-repository';
@@ -23,9 +24,9 @@ function createFreshMarketPos() {
 
   configureConnectionAndMigrate(db, clock.nowIso());
   const repo = new SqlitePosRepository(db, idGen);
-  const pinManager = new SqlitePinManager(db, clock, '1234');
+  const guard = new PinGuard(repo, new SqlitePinManager(db, clock, '1234'), clock);
   const printer = new EscPosReceiptPrinter(false);
-  const service = new PosService(repo, pinManager, printer, clock);
+  const service = new PosService(repo, guard, printer, clock);
 
   return {
     db,
@@ -56,7 +57,6 @@ describe('Golden Scenario: Full Day at the Seafood Market (Hand-Written Oracle)'
       baseUnit: 'kg',
       retailPriceCents: 22_000,
       wholesalePriceCents: 19_500,
-      minStockMilli: 5000,
       fastKey: true,
     });
 
@@ -96,28 +96,24 @@ describe('Golden Scenario: Full Day at the Seafood Market (Hand-Written Oracle)'
       ],
     });
 
-    // 6. Sale #3 (Mistaken sale of 1 kg on Mari's tab, then Void & Reloaded):
+    // 6. Sale #3 (Mistaken sale of 1 kg on Mari's tab, then cancelled):
     service.upsertCartItem(mariCart.id, camaron.id, null, 1000);
     const { sale: mistakenSale } = await service.completeSale({
       cartId: mariCart.id,
       payments: [{ method: 'cash', amountCents: 22_000 }],
     });
-    const reloaded = service.voidAndReloadSaleToCart({
+    const cancelled = service.voidSale({
       saleId: mistakenSale.id,
       reason: 'Cliente pidió sólo medio kilo',
       workerId: mari.id,
-      pin: '1234',
-      targetCartId: mariCart.id,
     });
-    expect(reloaded.voidedSale.status).toBe('voided');
-    expect(reloaded.cart.items[0]!.qtyMilli).toBe(1000);
-    service.clearCart(mariCart.id);
+    expect(cancelled.status).toBe('voided');
 
     // 7. Customer pays $100.00 (10,000 cents) in cash toward their $300.00 fiado debt
     const updatedCustomer = service.recordFiadoPayment(restaurant.id, 10_000, 'cash');
     expect(updatedCustomer.fiadoBalanceCents).toBe(20_000); // $200.00 remaining
 
-    // 8. Inventory adjustments: 1 kg home_use (no PIN) + 0.5 kg shrinkage (@ $150/kg = $75.00 = 7,500 cents)
+    // 8. Inventory adjustments: 1 kg home_use + 0.5 kg shrinkage (@ $150/kg = $75.00 = 7,500 cents)
     service.adjustInventory({
       productId: camaron.id,
       qtyDeltaMilli: -1000,
@@ -150,12 +146,9 @@ describe('Golden Scenario: Full Day at the Seafood Market (Hand-Written Oracle)'
     // Gross Profit = $440.00 (44,000 cents)
     // Shrinkage Cost = 0.5 kg from Batch 2 @ $150/kg = $75.00 (7,500 cents)
     // Net Profit After Shrinkage = $440 - $75 = $365.00 (36,500 cents)
-    const profit = service.getProfitReport('1234', mari.id);
+    const profit = service.getProfitReport();
     expect(profit.totalRevenueCents).toBe(144_000);
-    expect(profit.retailRevenueCents).toBe(66_000);
-    expect(profit.wholesaleRevenueCents).toBe(78_000);
     expect(profit.costOfGoodsSoldCents).toBe(100_000);
-    expect(profit.grossProfitCents).toBe(44_000);
     expect(profit.shrinkageCostCents).toBe(7_500);
     expect(profit.netAfterShrinkageCents).toBe(36_500);
   });
@@ -187,7 +180,6 @@ describe('Property-Based Stateful SQLite Invariants (fast-check)', () => {
             baseUnit: 'kg',
             retailPriceCents: 20_000,
             wholesalePriceCents: 18_000,
-            minStockMilli: 1000,
             fastKey: true,
           });
 
@@ -227,7 +219,6 @@ describe('Property-Based Stateful SQLite Invariants (fast-check)', () => {
                   saleId: completedSales[0].id,
                   reason: 'Prop void',
                   workerId: worker.id,
-                  pin: '1234',
                 });
               }
             }

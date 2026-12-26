@@ -1,7 +1,7 @@
 import { formatMxn, formatQty } from '../domain/format';
 import type { PaymentMethod } from '../domain/pricing';
 import { SHOP } from '../domain/shop';
-import type { CashCutDto, SaleDto } from './types';
+import type { SaleDto } from './types';
 
 /** One ticket, three outputs: paper (ESC/POS), the preview on screen, and the text for WhatsApp. */
 export type TicketLine =
@@ -68,48 +68,6 @@ export function buildSaleTicket(sale: SaleDto): TicketLine[] {
   return lines;
 }
 
-export function buildCashCutTicket(cut: CashCutDto): TicketLine[] {
-  const pair = (left: string, cents: number): TicketLine => ({
-    kind: 'pair',
-    left,
-    right: formatMxn(cents),
-  });
-  const cashSales =
-    cut.expectedCashCents - cut.openingCashCents - cut.cashInCents + cut.cashOutCents;
-
-  const lines: TicketLine[] = [
-    ...headerLines(),
-    { kind: 'text', text: 'Corte de caja', align: 'center', bold: true },
-    { kind: 'rule' },
-    { kind: 'text', text: `Abrió: ${cut.workerName}` },
-    { kind: 'text', text: `Apertura: ${formatMxDateTime(cut.openedAt)}` },
-    { kind: 'text', text: cut.closedAt ? `Cierre: ${formatMxDateTime(cut.closedAt)}` : 'Caja abierta' },
-    { kind: 'rule' },
-    pair('Fondo inicial', cut.openingCashCents),
-    pair('Cobrado en efectivo', cashSales),
-  ];
-  if (cut.cashInCents > 0) lines.push(pair('Entradas de dinero', cut.cashInCents));
-  if (cut.cashOutCents > 0) lines.push(pair('Salidas de dinero', -cut.cashOutCents));
-  lines.push({ ...pair('Debe haber', cut.expectedCashCents), bold: true } as TicketLine);
-  if (cut.countedCashCents !== null) lines.push(pair('Se contó', cut.countedCashCents));
-  if (cut.differenceCents !== null) {
-    const label =
-      cut.differenceCents === 0 ? 'Cuadró exacto' : cut.differenceCents > 0 ? 'Sobró' : 'Faltó';
-    lines.push({ ...pair(label, Math.abs(cut.differenceCents)), bold: true } as TicketLine);
-  }
-  lines.push({ kind: 'rule' });
-  lines.push(pair('Transferencias', cut.expectedTransferCents));
-  lines.push(pair('Tarjeta', cut.expectedCardCents));
-
-  if (cut.movements.length > 0) {
-    lines.push({ kind: 'rule' });
-    for (const m of cut.movements) {
-      lines.push(pair(m.concept, m.direction === 'in' ? m.amountCents : -m.amountCents));
-    }
-  }
-  return lines;
-}
-
 export function buildTestTicket(paperWidthMm: 58 | 80, nowIso: string): TicketLine[] {
   return [
     ...headerLines(),
@@ -171,8 +129,4 @@ export function renderTicketText(lines: readonly TicketLine[], columns = 32): st
 
 export function formatSaleTicketText(sale: SaleDto): string {
   return renderTicketText(buildSaleTicket(sale));
-}
-
-export function formatCashCutTicketText(cut: CashCutDto): string {
-  return renderTicketText(buildCashCutTicket(cut));
 }

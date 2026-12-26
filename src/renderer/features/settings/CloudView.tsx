@@ -10,13 +10,11 @@ import { Trouble } from './DeviceCard';
 type Task = 'save' | 'sync';
 
 export function CloudView({
-  pin,
   health,
   workerId,
   onRefresh,
   onNotify,
 }: {
-  pin: string;
   health: HealthStatusDto;
   workerId: string;
   onRefresh: () => Promise<void>;
@@ -52,8 +50,7 @@ export function CloudView({
     });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Panel className="p-5 sm:p-6">
+    <Panel className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-ink">Copia en internet</h2>
@@ -90,7 +87,6 @@ export function CloudView({
 
         {editing ? (
           <CloudForm
-            pin={pin}
             health={health}
             workerId={workerId}
             busy={busy}
@@ -114,12 +110,10 @@ export function CloudView({
           </div>
         )}
       </Panel>
-    </div>
   );
 }
 
 function CloudForm({
-  pin,
   health,
   workerId,
   busy,
@@ -127,7 +121,6 @@ function CloudForm({
   onSaved,
   onNotify,
 }: {
-  pin: string;
   health: HealthStatusDto;
   workerId: string;
   busy: Task | null;
@@ -152,8 +145,7 @@ function CloudForm({
         email: email.trim() || null,
         password: password || null,
         workerId,
-        pin,
-      });
+            });
       if (!url.trim()) {
         onNotify('Ya no se sube nada a internet. Todo sigue guardado en esta computadora.');
         await onSaved();

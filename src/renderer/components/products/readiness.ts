@@ -8,6 +8,9 @@ export const needsPrice = (p: Pick<ProductDto, 'retailPriceCents'>): boolean =>
 /** Nothing has ever come in, which is not the same as having sold it all. */
 export const needsCount = (p: Pick<ProductDto, 'lastEntryAt'>): boolean => p.lastEntryAt === null;
 
+/** There was some and it is gone. */
+export const isSoldOut = (p: ProductDto): boolean => p.stockMilli <= 0 && !needsCount(p);
+
 export const isReadyToSell = (p: ProductDto): boolean => !needsPrice(p) && !needsCount(p);
 
 export function stockText(p: ProductDto): string {

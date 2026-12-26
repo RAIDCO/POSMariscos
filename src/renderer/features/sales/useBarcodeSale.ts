@@ -43,7 +43,7 @@ export function useBarcodeSale({
       }
       const match = findByBarcode(products, code);
       if (!match) {
-        onNotify(`El código ${code} no está registrado. Agrégalo en Inventario.`, 'error');
+        onNotify(`El código ${code} no está registrado. El jefe lo agrega en Productos.`, 'error');
         return false;
       }
       onWeigh(null);

@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { SerialPortInfoDto } from '../../../application/hardware-types';
-import { type ActivePosScreenContext, isScaleActiveInScreen } from '../../../domain/hardware';
+import { isScaleActiveInScreen, type Screen } from '../../../domain/hardware';
 import { posClient } from '../../api';
 import { beep } from '../../beep';
+import type { Notify } from '../layout/navigation-types';
 import {
   type HardwareDevice,
   type HardwareSettings,
@@ -24,24 +25,22 @@ interface HardwareContextValue {
   markTested: (device: HardwareDevice) => void;
   /** Runs a code as if the scanner had read it. */
   simulateScan: (code: string) => void;
-  /** Goes to Ajustes, where the machines are. */
-  openHardwarePage: () => void;
 }
 
 const HardwareContext = createContext<HardwareContextValue | null>(null);
 
 export function HardwareProvider({
-  screenContext,
+  screen,
   onBarcodeScanned,
   printerStatus,
-  onOpenHardwarePage,
+  onNotify,
   children,
 }: {
-  screenContext: ActivePosScreenContext;
+  screen: Screen;
   /** Returns whether the code was understood, for the sound. */
   onBarcodeScanned: (barcode: string) => boolean;
   printerStatus: PrinterStatus;
-  onOpenHardwarePage: () => void;
+  onNotify: Notify;
   children: React.ReactNode;
 }): React.JSX.Element {
   const [settings, setSettings] = useState<HardwareSettings>(loadHardwareSettings);
@@ -62,7 +61,13 @@ export function HardwareProvider({
     [],
   );
 
-  const scale = useScale(isScaleActiveInScreen(screenContext), settings, updateSettings);
+  const scale = useScale(isScaleActiveInScreen(screen), settings, updateSettings);
+  // Ajustes says it next to the scale; anywhere else it would go unnoticed.
+  useEffect(() => {
+    if (scale.error && screen !== 'settings') onNotify(scale.error, 'error');
+    // Only when it happens, not when moving to another screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scale.error]);
   useEffect(() => {
     if (
       scale.mode === 'live' &&
@@ -103,18 +108,8 @@ export function HardwareProvider({
       updateSettings,
       markTested,
       simulateScan: (code: string) => handleScan({ code, averageGapMs: 0, suffix: 'none' }),
-      openHardwarePage: onOpenHardwarePage,
     }),
-    [
-      scale,
-      printerStatus,
-      lastScan,
-      settings,
-      updateSettings,
-      markTested,
-      handleScan,
-      onOpenHardwarePage,
-    ],
+    [scale, printerStatus, lastScan, settings, updateSettings, markTested, handleScan],
   );
 
   return (

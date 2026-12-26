@@ -24,22 +24,26 @@ function formatTime(iso: string): string {
 
 const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   {
+    match: /Only the owner can do this/i,
+    message: () => 'Eso lo hace el jefe. Toca Jefe y escribe la clave.',
+  },
+  {
     match: /Invalid manager PIN/i,
-    message: () => 'PIN incorrecto. Pide al encargado que lo escriba.',
+    message: () => 'Esa no es la clave.',
   },
   {
     match: /Manager PIN is required/i,
-    message: () => 'Esta acción necesita el PIN del encargado.',
+    message: () => 'Falta la clave del jefe.',
   },
   {
     match: /PIN locked due to failed attempts until (\S+)/i,
     message: (m) =>
-      `PIN bloqueado por intentos fallidos. Vuelve a intentar a las ${formatTime(m[1] ?? '')}.`,
+      `Fueron muchos intentos. Vuelve a probar a las ${formatTime(m[1] ?? '')}.`,
   },
   {
     match: /Insufficient stock(?: of "(.*)")?: requested (\d+), available (\d+)/i,
     message: (m) =>
-      `No alcanza ${m[1] ?? 'lo que hay'}: se pidieron ${formatMilli(m[2] ?? '')} y hay ${formatMilli(m[3] ?? '')}. Baja la cantidad, registra la compra o corrige lo que hay.`,
+      `No alcanza ${m[1] ?? 'lo que hay'}: se pidieron ${formatMilli(m[2] ?? '')} y hay ${formatMilli(m[3] ?? '')}. Baja la cantidad o corrige lo que hay.`,
   },
   {
     match: /Product has no price: (.*)/i,
@@ -75,15 +79,11 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   },
   {
     match: /Active cash cut not found/i,
-    message: () => 'La caja está cerrada. Ábrela primero en Caja.',
+    message: () => 'La caja está cerrada. Ábrela primero.',
   },
   {
     match: /Cash movement exceeds drawer cash/i,
     message: () => 'No hay tanto dinero en la caja.',
-  },
-  {
-    match: /Fridge name already exists/i,
-    message: () => 'Ya hay un refri con ese nombre.',
   },
   {
     match: /At least one worker must remain/i,
@@ -128,7 +128,7 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   },
   {
     match: /qtyDeltaMilli cannot be 0/i,
-    message: () => 'La cantidad del ajuste debe ser mayor a cero.',
+    message: () => 'La cantidad debe ser mayor a cero.',
   },
   {
     match: /UNIQUE constraint failed: (?:products|presentations)\.barcode/i,
@@ -136,7 +136,7 @@ const RULES: { match: RegExp; message: (m: RegExpMatchArray) => string }[] = [
   },
   {
     match: /New PIN must be 4 to 8 digits/i,
-    message: () => 'El PIN nuevo debe tener de 4 a 8 números.',
+    message: () => 'La clave nueva debe tener de 4 a 8 números.',
   },
   {
     match: /Failed to fetch|NetworkError|ECONNREFUSED/i,

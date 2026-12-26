@@ -1,37 +1,23 @@
-import { type PinGuard, PinAuthorizationError } from './pin-guard';
 import type {
   ClockPort,
-  PinPort,
   PosRepositoryPort,
   ReceiptPrinterPort,
   StoreRepositoryPort,
 } from './ports';
 import type { PrintResultDto } from './hardware-types';
 import type { PrepareProductInput, ProductDto } from './types';
-import type { DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
+import type { DemoDataStatusDto } from './store-types';
 
-/** Arranging the store: fridges, people, the stock log and leaving sample data behind. */
+/** Arranging the store: its products, people and leaving sample data behind. */
 export class StoreService {
   constructor(
     private readonly store: StoreRepositoryPort,
     private readonly repo: PosRepositoryPort,
-    private readonly pinGuard: PinGuard,
-    private readonly pinPort: PinPort,
     private readonly printer: ReceiptPrinterPort,
     private readonly clock: ClockPort,
   ) {}
 
-  listFridges(): FridgeDto[] { return this.store.listFridges(); }
-  saveFridge(input: { id?: string | undefined; name: string }): FridgeDto {
-    return this.store.saveFridge(input, this.clock.nowIso());
-  }
-  archiveFridge(fridgeId: string): void { this.store.archiveFridge(fridgeId, this.clock.nowIso()); }
-  setProductFridge(productId: string, fridgeId: string | null): void {
-    this.store.setProductFridge(productId, fridgeId, this.clock.nowIso());
-  }
-
-  archiveProduct(productId: string, workerId: string, pin: string): void {
-    this.pinGuard.require(pin, { action: 'archive_product', workerId, entity: 'product', entityId: productId });
+  archiveProduct(productId: string, workerId: string): void {
     this.store.archiveProduct(productId, this.clock.nowIso());
     this.repo.recordAudit({
       action: 'archive_product',
@@ -48,7 +34,7 @@ export class StoreService {
     return this.store.getProductPhotos(productIds);
   }
 
-  /** The first price and the first count need no PIN: nothing that somebody decided changes. */
+  /** The first price and the first count can be said at the counter: nothing decided changes. */
   prepareProduct(input: PrepareProductInput): ProductDto {
     this.store.prepareProduct(input, this.clock.nowIso());
     return this.repo.listProducts().find((p) => p.id === input.productId)!;
@@ -59,13 +45,10 @@ export class StoreService {
   }
   archiveWorker(workerId: string): void { this.store.archiveWorker(workerId, this.clock.nowIso()); }
 
-  listStockMovements(limit: number): StockMovementDto[] { return this.store.listStockMovements(limit); }
-
   getDemoDataStatus(): DemoDataStatusDto { return this.store.getDemoDataStatus(); }
 
   /** Copies the database first, so even this can be undone. */
-  clearDemoData(workerId: string, pin: string): { backupPath: string } {
-    this.pinGuard.require(pin, { action: 'clear_demo_data', workerId, entity: 'settings', entityId: null });
+  clearDemoData(workerId: string): { backupPath: string } {
     const { backupPath } = this.repo.createBackup(this.clock.nowIso());
     this.store.clearDemoData();
     this.repo.recordAudit({
@@ -78,39 +61,6 @@ export class StoreService {
       nowIso: this.clock.nowIso(),
     });
     return { backupPath };
-  }
-
-  /** The page with everything that is decided once, when the program is installed. */
-  openSetup(pin: string): void {
-    this.pinGuard.require(pin, {
-      action: 'open_setup',
-      workerId: null,
-      entity: 'settings',
-      entityId: null,
-    });
-  }
-
-  /** A wrong current PIN counts as a failed attempt, exactly like anywhere else. */
-  changeManagerPin(currentPin: string, newPin: string): boolean {
-    try {
-      this.pinGuard.require(currentPin, {
-        action: 'change_pin', workerId: null, entity: 'settings', entityId: 'manager_pin',
-      });
-    } catch (err) {
-      if (err instanceof PinAuthorizationError && !err.lockedUntilIso) return false;
-      throw err;
-    }
-    const changed = this.pinPort.changePin(currentPin, newPin);
-    this.repo.recordAudit({
-      action: 'change_pin',
-      entity: 'settings',
-      entityId: 'manager_pin',
-      workerId: null,
-      pinUsed: true,
-      detail: { changed },
-      nowIso: this.clock.nowIso(),
-    });
-    return changed;
   }
 
   async openCashDrawer(workerId: string): Promise<PrintResultDto> {

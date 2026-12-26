@@ -1,36 +1,45 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { PosBootstrapData } from '../application/ipc-contract';
-import { resolveBarcodeScanRouting } from '../domain/hardware';
+import { resolveBarcodeScanRouting, type Screen } from '../domain/hardware';
 import { posClient } from './api';
 import { HardwareProvider } from './components/hardware/HardwareContext';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
-import {
-  INITIAL_NAVIGATION,
-  type NavigationState,
-  type Notify,
-  toScreenContext,
-} from './components/layout/navigation-types';
+import type { Notify } from './components/layout/navigation-types';
 import { NavRail } from './components/layout/NavRail';
 import { Button } from './components/ui/controls';
 import { Logo } from './components/ui/Logo';
+import { Modal } from './components/ui/Modal';
 import { Toast, type ToastMessage } from './components/ui/Toast';
 import { errorMessage } from './error-messages';
 import { CashPage } from './features/cash/CashPage';
+import { OpenCashForm } from './features/cash/OpenCashForm';
 import { FiadoPage } from './features/fiado/FiadoPage';
-import { type InventoryFocus, InventoryPage } from './features/inventory/InventoryPage';
+import { HistoryPage } from './features/history/HistoryPage';
+import { OwnerDoor } from './features/owner/OwnerDoor';
+import { ProductsPage, type ProductsRequest } from './features/products/ProductsPage';
+import { type StockMode, StockModal } from './features/products/StockModal';
 import { findByBarcode } from './features/sales/barcode-lookup';
 import { SalesPage } from './features/sales/SalesPage';
 import type { ScanRequest } from './features/sales/useBarcodeSale';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { finishSplash } from './splash';
+import { useOwnerTimeout } from './useOwnerTimeout';
+
+/** What can be open on top of Vender without leaving it. */
+type Sheet =
+  | { kind: 'door'; next: (() => void) | null }
+  /** `once`: the passcode was typed only for this, so the door closes again afterwards. */
+  | { kind: 'stock'; productId: string; mode: StockMode; once: boolean }
+  | { kind: 'cash' };
 
 export function App(): React.JSX.Element {
   const [data, setData] = useState<PosBootstrapData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [nav, setNav] = useState<NavigationState>(INITIAL_NAVIGATION);
+  const [screen, setScreen] = useState<Screen>('sales');
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [activeCartId, setActiveCartId] = useState<string>('');
   const [salesScan, setSalesScan] = useState<ScanRequest | null>(null);
-  const [inventoryFocus, setInventoryFocus] = useState<InventoryFocus | null>(null);
+  const [productsRequest, setProductsRequest] = useState<ProductsRequest | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback<Notify>((msg, kind = 'success', action) => {
@@ -64,70 +73,58 @@ export function App(): React.JSX.Element {
   }, [opened]);
 
   /** Moving around by hand forgets whatever a scan had pointed at. */
-  const go = useCallback((patch: Partial<NavigationState>) => {
-    setInventoryFocus(null);
+  const go = useCallback((next: Screen) => {
+    setProductsRequest(null);
     setSalesScan(null);
+    setSheet(null);
     // What went wrong on the last screen does not matter on this one.
     setToast((prev) => (prev?.kind === 'error' ? null : prev));
-    setNav((prev) => ({ ...prev, ...patch }));
+    setScreen(next);
   }, []);
-  const goToInventory = useCallback(
-    (inventory: NavigationState['inventory'], focus: Partial<InventoryFocus> = {}) => {
-      setInventoryFocus({
-        productId: '',
-        openSheet: false,
-        barcode: '',
-        fromSales: false,
-        nonce: Date.now(),
-        ...focus,
-      });
-      setSalesScan(null);
-      setNav((prev) => ({ ...prev, tab: 'inventory', inventory }));
+  const registerProduct = useCallback(
+    (barcode: string) => {
+      go('products');
+      setProductsRequest({ barcode, nonce: Date.now() });
     },
-    [],
+    [go],
   );
 
-  const screenContext = useMemo(() => toScreenContext(nav), [nav]);
-  const activeCart = data?.carts.find((c) => c.id === activeCartId) ?? data?.carts[0];
+  const inside = data?.owner.inside ?? false;
+  const leaveOwner = useCallback(async () => {
+    go('sales');
+    await posClient.leaveOwner().catch(() => undefined);
+    await refresh();
+  }, [go, refresh]);
+  useOwnerTimeout(inside, () => void leaveOwner());
+
+  /** Goes on at once when the owner is inside; otherwise asks for the passcode first. */
+  const asOwner = (next: () => void) => (inside ? next() : setSheet({ kind: 'door', next }));
+  const fixStock = (productId: string, mode: StockMode) =>
+    asOwner(() => setSheet({ kind: 'stock', productId, mode, once: !inside }));
 
   /** Says whether the code meant something on this screen, which decides the sound. */
   const handleScan = useCallback(
     (code: string): boolean => {
       if (!data) return false;
-      const decision = resolveBarcodeScanRouting(code, screenContext);
+      if (sheet) {
+        notify('Termina lo que tienes abierto y vuelve a pasar el producto.', 'error');
+        return false;
+      }
+      const decision = resolveBarcodeScanRouting(code, screen);
       if (decision.action === 'IGNORE') {
         notify(decision.reason, 'error');
         return false;
       }
-      const { barcode } = decision;
-      const match = findByBarcode(data.products, barcode);
-
-      switch (decision.action) {
-        case 'ADD_TO_ACTIVE_CART':
-          setSalesScan({ barcode, nonce: Date.now() });
-          return match !== null;
-        case 'TEST_SCANNER':
-          return true;
-        case 'FILL_NEW_PRODUCT_BARCODE':
-          goToInventory('product', { barcode });
-          return true;
-        default:
-          if (!match) {
-            goToInventory('product', { barcode });
-            notify('Ese código es nuevo. Registra el producto.');
-            return true;
-          }
-          goToInventory(nav.inventory, {
-            productId: match.product.id,
-            openSheet: decision.action === 'OPEN_PRODUCT',
-          });
-          return true;
+      const request = { barcode: decision.barcode, nonce: Date.now() };
+      if (decision.action === 'ADD_TO_ACTIVE_CART') {
+        setSalesScan(request);
+        return findByBarcode(data.products, decision.barcode) !== null;
       }
+      if (decision.action === 'FIND_PRODUCT') setProductsRequest(request);
+      return true;
     },
-    [data, screenContext, nav.inventory, notify, goToInventory],
+    [data, screen, sheet, notify],
   );
-
-  const openHardwarePage = useCallback(() => go({ tab: 'settings' }), [go]);
 
   if (!data) {
     return (
@@ -158,100 +155,119 @@ export function App(): React.JSX.Element {
     }
   };
   const shared = { onRefresh: refresh, onNotify: notify };
-  const cloud = data.health.cloudSync;
+  const { products, categories, customers, workers, health } = data;
+  const activeCart = data.carts.find((c) => c.id === activeCartId) ?? data.carts[0];
+  const workerId = activeCart?.workerId ?? workers[0]?.id ?? '';
+  const closeSheet = () => setSheet(null);
+  const stockProduct = sheet?.kind === 'stock' && products.find((p) => p.id === sheet.productId);
 
   return (
     <HardwareProvider
-      screenContext={screenContext}
+      screen={screen}
       onBarcodeScanned={handleScan}
-      printerStatus={data.health.printerStatus}
-      onOpenHardwarePage={openHardwarePage}
+      printerStatus={health.printerStatus}
+      onNotify={notify}
     >
       <div className="flex h-screen flex-col overflow-hidden bg-hielo text-ink md:flex-row">
         <NavRail
-          active={nav.tab}
-          onSelect={(tab) => go({ tab })}
-          cloudConfigured={Boolean(cloud?.configured)}
-          cloudError={Boolean(cloud?.lastSyncError)}
-          pendingUploads={data.health.pendingOutboxCount}
-          onOpenCloud={() => go({ tab: 'settings' })}
+          active={screen}
+          ownerInside={inside && !(sheet?.kind === 'stock' && sheet.once)}
+          settingsAlert={Boolean(health.cloudSync?.lastSyncError)}
+          onSelect={go}
+          onEnter={() => setSheet({ kind: 'door', next: null })}
+          onLeave={() => void leaveOwner()}
         />
 
-        <main key={nav.tab} className="screen-enter min-h-0 min-w-0 flex-1 overflow-hidden">
-          <ErrorBoundary resetKey={nav.tab} onContinue={refresh}>
-            {nav.tab === 'sales' && (
+        <main key={screen} className="screen-enter min-h-0 min-w-0 flex-1 overflow-hidden">
+          <ErrorBoundary resetKey={screen} onContinue={refresh}>
+            {screen === 'sales' && (
               <SalesPage
                 carts={data.carts}
                 activeCartId={activeCart?.id ?? ''}
                 onSelectCart={setActiveCartId}
                 onCreateWorker={createWorker}
-                products={data.products}
-                categories={data.categories}
-                customers={data.customers}
-                printerStatus={data.health.printerStatus}
+                products={products}
+                categories={categories}
+                customers={customers}
+                printerStatus={health.printerStatus}
                 scanRequest={salesScan}
+                ownerInside={inside}
+                covered={sheet !== null}
                 cashOpen={data.activeCashCut !== null}
-                onOpenCash={() => go({ tab: 'cash', cash: 'cut' })}
-                onRestock={(productId) => goToInventory('purchase', { productId, fromSales: true })}
-                onCorrectStock={(productId) =>
-                  goToInventory('adjust', { productId, fromSales: true })
-                }
-                onNewProduct={() => goToInventory('product')}
+                onOpenCash={() => setSheet({ kind: 'cash' })}
+                onRestock={(productId) => fixStock(productId, 'add')}
+                onCorrectStock={(productId) => fixStock(productId, 'count')}
+                onNewProduct={() => asOwner(() => registerProduct(''))}
                 {...shared}
               />
             )}
-            {nav.tab === 'inventory' && (
-              <InventoryPage
-                subTab={nav.inventory}
-                onSelectSubTab={(inventory) => go({ inventory })}
-                focus={inventoryFocus}
-                onBackToSales={() => go({ tab: 'sales' })}
-                products={data.products}
-                categories={data.categories}
-                suppliers={data.suppliers}
-                fridges={data.fridges}
-                movements={data.stockMovements}
-                workers={data.workers}
+            {screen === 'products' && (
+              <ProductsPage
+                request={productsRequest}
+                products={products}
+                categories={categories}
+                workers={workers}
                 {...shared}
               />
             )}
-            {nav.tab === 'fiado' && (
-              <FiadoPage
-                subTab={nav.fiado}
-                onSelectSubTab={(fiado) => go({ fiado })}
-                customers={data.customers}
-                workers={data.workers}
-                {...shared}
-              />
-            )}
-            {nav.tab === 'cash' && (
+            {screen === 'history' && <HistoryPage workers={workers} {...shared} />}
+            {screen === 'cash' && (
               <CashPage
-                subTab={nav.cash}
-                onSelectSubTab={(cash) => go({ cash })}
-                activeCashCut={data.activeCashCut}
-                cashCuts={data.cashCuts}
-                sales={data.sales}
-                workers={data.workers}
-                activeCart={activeCart}
+                cut={data.activeCashCut}
+                history={data.cashCuts.filter((c) => c.status === 'closed')}
+                workers={workers}
                 openAccounts={data.carts.filter((c) => c.items.length > 0).map((c) => c.workerName)}
-                onSwitchToSales={() => go({ tab: 'sales' })}
                 {...shared}
               />
             )}
-            {nav.tab === 'settings' && (
+            {screen === 'fiado' && (
+              <FiadoPage customers={customers} workers={workers} {...shared} />
+            )}
+            {screen === 'settings' && (
               <SettingsPage
-                products={data.products}
-                workers={data.workers}
+                products={products}
+                workers={workers}
+                owner={data.owner}
                 demoData={data.demoData}
-                health={data.health}
-                auditLogs={data.auditLogs}
-                onRegisterBarcode={(barcode) => goToInventory('product', { barcode })}
+                health={health}
+                onRegisterBarcode={registerProduct}
                 {...shared}
               />
             )}
           </ErrorBoundary>
         </main>
 
+        {sheet?.kind === 'door' && (
+          <OwnerDoor
+            onEntered={async () => {
+              await refresh();
+              closeSheet();
+              sheet.next?.();
+            }}
+            onClose={closeSheet}
+          />
+        )}
+        {sheet?.kind === 'cash' && (
+          <Modal title="Abrir caja" onClose={closeSheet}>
+            <OpenCashForm
+              workerId={workerId}
+              onOpened={async () => {
+                await refresh();
+                closeSheet();
+              }}
+              onNotify={notify}
+            />
+          </Modal>
+        )}
+        {sheet?.kind === 'stock' && stockProduct && (
+          <StockModal
+            product={stockProduct}
+            mode={sheet.mode}
+            workerId={workerId}
+            onClose={() => (sheet.once ? void leaveOwner() : closeSheet())}
+            {...shared}
+          />
+        )}
         <Toast toast={toast} onClose={closeToast} />
       </div>
     </HardwareProvider>

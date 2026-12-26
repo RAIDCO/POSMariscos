@@ -38,7 +38,6 @@ export function usePrepare({
         key={pending.product.id}
         product={pending.product}
         workerId={workerId}
-        saveLabel="Guardar y vender"
         onReady={async (saved) => {
           await onRefresh();
           setPending(null);

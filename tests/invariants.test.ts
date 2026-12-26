@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import type { ClockPort, IdGenPort } from '../src/application/ports';
-import { PinAuthorizationError, PosService } from '../src/application/pos-service';
+import { PinGuard } from '../src/application/pin-guard';
+import { PosService } from '../src/application/pos-service';
 import { InsufficientStockError } from '../src/domain/fifo';
 import { configureConnectionAndMigrate } from '../src/infrastructure/db/migrations';
 import { SqlitePosRepository } from '../src/infrastructure/db/sqlite-repository';
@@ -27,9 +28,9 @@ function createTestContext(options?: { printerFails?: boolean }) {
 
   configureConnectionAndMigrate(db, clock.nowIso());
   const repo = new SqlitePosRepository(db, idGen);
-  const pinManager = new SqlitePinManager(db, clock, '4321');
+  const guard = new PinGuard(repo, new SqlitePinManager(db, clock, '4321'), clock);
   const printer = new EscPosReceiptPrinter(options?.printerFails ?? false);
-  const service = new PosService(repo, pinManager, printer, clock);
+  const service = new PosService(repo, guard, printer, clock);
 
   const worker = service.createWorker('Mari');
   const cart = service.listCarts()[0]!;
@@ -38,7 +39,6 @@ function createTestContext(options?: { printerFails?: boolean }) {
     baseUnit: 'kg',
     retailPriceCents: 20000, // $200.00/kg
     wholesalePriceCents: 18000, // $180.00/kg
-    minStockMilli: 5000,
     fastKey: true,
   });
 
@@ -49,7 +49,6 @@ function createTestContext(options?: { printerFails?: boolean }) {
       currentMs += ms;
     },
     repo,
-    pinManager,
     printer,
     service,
     worker,
@@ -79,7 +78,7 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
   });
 
   it('INV-02, INV-03, INV-09: FIFO spans multiple batches, records both, and enforces exact payment sum', async () => {
-    const { service, cart, product, advanceTimeMs } = createTestContext();
+    const { service, db, cart, product, advanceTimeMs } = createTestContext();
 
     // Batch 1 (older): 4 kg @ $140/kg = $560
     const b1 = service.receivePurchase({
@@ -123,10 +122,10 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
       { batchId: b2, qtyMilli: 1500, unitCostCentsPerUnit: 16000 },
     ]);
 
-    const activeBatches = service.listActiveBatches();
-    expect(activeBatches).toHaveLength(1);
-    expect(activeBatches[0]!.id).toBe(b2);
-    expect(activeBatches[0]!.remainingQtyMilli).toBe(4500);
+    const left = db
+      .prepare('SELECT id, remaining_qty_milli AS qty FROM batches WHERE remaining_qty_milli > 0')
+      .all();
+    expect(left).toEqual([{ id: b2, qty: 4500 }]);
   });
 
   it('INV-04 & INV-05: voiding restores exact batches once, voiding twice is a no-op, and correction uses void + reload', async () => {
@@ -148,12 +147,10 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
 
     expect(service.listProducts()[0]!.stockMilli).toBe(4000);
 
-    // Void once with valid PIN '4321'
     const voided1 = service.voidSale({
       saleId: sale.id,
       reason: 'Cliente cambió de opinión',
       workerId: worker.id,
-      pin: '4321',
     });
     expect(voided1.status).toBe('voided');
     expect(service.listProducts()[0]!.stockMilli).toBe(7000);
@@ -163,7 +160,6 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
       saleId: sale.id,
       reason: 'Segunda llamada',
       workerId: worker.id,
-      pin: '4321',
     });
     expect(voided2.status).toBe('voided');
     expect(service.listProducts()[0]!.stockMilli).toBe(7000);
@@ -210,7 +206,6 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
       saleId: sale.id,
       reason: 'Cancelado',
       workerId: worker.id,
-      pin: '4321',
     });
     cAfterSale = service.listCustomers().find((c) => c.id === customer.id)!;
     ledger = service.getCustomerLedger(customer.id);
@@ -218,48 +213,20 @@ describe('POS SQLite Invariants (INV-01 .. INV-14)', () => {
     expect(ledger.reduce((s, e) => s + e.amountCents, 0)).toBe(cAfterSale.fiadoBalanceCents);
   });
 
-  it('INV-07, INV-08, INV-14: PIN-gated actions fail without valid PIN, lock out after 5 wrong attempts, write audit_log, and never leak PIN secrets', () => {
-    const { db, service, worker, product } = createTestContext();
+  it('INV-07, INV-08, INV-14: a special price fails without the passcode, locks after 5 wrong attempts, writes audit_log, and never leaks it', () => {
+    const { db, service, worker, cart, product } = createTestContext();
     service.receivePurchase({
       lines: [{ productId: product.id, qtyMilli: 10000, costTotalCents: 140000 }],
     });
 
-    // Quick "home_use" adjustment does NOT require a PIN
-    service.adjustInventory({
-      productId: product.id,
-      qtyDeltaMilli: -1000,
-      reason: 'home_use',
-      note: 'Comida familiar',
-      workerId: worker.id,
-    });
-    expect(service.listProducts()[0]!.stockMilli).toBe(9000);
+    const line = service.upsertCartItem(cart.id, product.id, null, 1000).items[0]!;
+    const price = (pin?: string) => service.setCartItemPriceOverride(line.id, 100, worker.id, pin);
 
-    // "count_fix" requires PIN -> fails with wrong PIN
-    for (let i = 0; i < 5; i += 1) {
-      expect(() =>
-        service.adjustInventory({
-          productId: product.id,
-          qtyDeltaMilli: -500,
-          reason: 'count_fix',
-          workerId: worker.id,
-          pin: '0000',
-        }),
-      ).toThrow(PinAuthorizationError);
-    }
-
-    // 6th attempt even with the right PIN '4321' is locked out!
-    expect(() =>
-      service.adjustInventory({
-        productId: product.id,
-        qtyDeltaMilli: -500,
-        reason: 'count_fix',
-        workerId: worker.id,
-        pin: '4321',
-      }),
-    ).toThrow(/locked/i);
-
-    // Stock remained untouched at 9000
-    expect(service.listProducts()[0]!.stockMilli).toBe(9000);
+    expect(() => price()).toThrow('required');
+    for (let i = 0; i < 5; i += 1) expect(() => price('0000')).toThrow(/Invalid|locked/);
+    // Even the right one is refused now.
+    expect(() => price('4321')).toThrow(/locked/i);
+    expect(service.listCarts()[0]!.totalCents).toBe(20_000);
 
     // Audit log is append-only (UPDATE/DELETE triggers abort) and contains no secret PIN or hash (INV-14)
     const audits = service.listAuditLogs();

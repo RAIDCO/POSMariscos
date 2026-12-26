@@ -9,24 +9,13 @@ const EVER = { from: '0000', to: '9999' };
 export function getProfitReport(ctx: DbContext, range?: DateRangeInput): ProfitReportDto {
   const period = [range?.fromIso ?? EVER.from, range?.toIso ?? EVER.to];
 
-  const revRow = ctx.db
+  const { totalRevenueCents } = ctx.db
     .prepare(
-      `SELECT
-         COALESCE(SUM(CASE WHEN status = 'completed' THEN total_cents ELSE 0 END), 0) AS total_rev,
-         COALESCE(SUM(CASE WHEN status = 'completed' AND price_list = 'retail' THEN total_cents ELSE 0 END), 0) AS retail_rev,
-         COALESCE(SUM(CASE WHEN status = 'completed' AND price_list = 'wholesale' THEN total_cents ELSE 0 END), 0) AS wholesale_rev,
-         COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed_count,
-         COALESCE(SUM(CASE WHEN status = 'voided' THEN 1 ELSE 0 END), 0) AS voided_count
+      `SELECT COALESCE(SUM(total_cents), 0) AS totalRevenueCents
        FROM sales
-       WHERE created_at >= ? AND created_at < ?`,
+       WHERE status = 'completed' AND created_at >= ? AND created_at < ?`,
     )
-    .get(...period) as {
-    total_rev: number;
-    retail_rev: number;
-    wholesale_rev: number;
-    completed_count: number;
-    voided_count: number;
-  };
+    .get(...period) as { totalRevenueCents: number };
 
   const cogsRows = ctx.db
     .prepare(
@@ -67,40 +56,11 @@ export function getProfitReport(ctx: DbContext, range?: DateRangeInput): ProfitR
     0,
   );
 
-  const grossProfitCents = revRow.total_rev - costOfGoodsSoldCents;
-  const netAfterShrinkageCents = grossProfitCents - shrinkageCostCents;
-
-  const salesByWorker = ctx.db
-    .prepare(
-      `SELECT w.id AS workerId, w.name AS workerName,
-              COUNT(s.id) AS salesCount,
-              COALESCE(SUM(s.total_cents), 0) AS totalCents
-       FROM workers w
-       LEFT JOIN sales s ON s.worker_id = w.id AND s.status = 'completed'
-         AND s.created_at >= ? AND s.created_at < ?
-       GROUP BY w.id, w.name
-       HAVING w.active = 1 OR COUNT(s.id) > 0
-       ORDER BY totalCents DESC`,
-    )
-    .all(...period) as {
-    workerId: string;
-    workerName: string;
-    salesCount: number;
-    totalCents: number;
-  }[];
-
   return {
-    totalRevenueCents: revRow.total_rev,
-    retailRevenueCents: revRow.retail_rev,
-    wholesaleRevenueCents: revRow.wholesale_rev,
+    totalRevenueCents,
     costOfGoodsSoldCents,
     revenueWithoutCostCents,
-    grossProfitCents,
     shrinkageCostCents,
-    netAfterShrinkageCents,
-    salesCount: revRow.completed_count,
-    voidedCount: revRow.voided_count,
-    salesByWorker,
+    netAfterShrinkageCents: totalRevenueCents - costOfGoodsSoldCents - shrinkageCostCents,
   };
 }
-

@@ -6,14 +6,13 @@ import {
 } from '../../application/hardware-types';
 import type { ReceiptPrinterPort } from '../../application/ports';
 import {
-  buildCashCutTicket,
   buildSaleTicket,
   buildTestTicket,
   renderTicketText,
   TICKET_COLUMNS,
   type TicketLine,
 } from '../../application/ticket-format';
-import type { CashCutDto, SaleDto } from '../../application/types';
+import type { SaleDto } from '../../application/types';
 import { buildDrawerPulse, buildEscPosTicket } from './escpos';
 
 export interface OsPrinterDelegate {
@@ -67,10 +66,6 @@ export class EscPosReceiptPrinter implements ReceiptPrinterPort {
     );
     if (!result.printed && result.error !== NO_PRINTER) throw new Error(result.error);
     return result;
-  }
-
-  printCashCut(cut: CashCutDto): Promise<PrintResultDto> {
-    return this.print(buildCashCutTicket(cut), 'Corte de caja', false);
   }
 
   printTestTicket(_terminalName: string): Promise<PrintResultDto> {

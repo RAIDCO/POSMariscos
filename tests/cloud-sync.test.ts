@@ -80,7 +80,9 @@ describe('What gets uploaded', () => {
 
   it('splits a long history into several requests', async () => {
     const s = connectedStore();
-    for (let i = 0; i < 700; i++) s.service.createSupplier(`Proveedor ${i}`, null);
+    for (let i = 0; i < 700; i++) {
+      s.service.upsertCustomer({ name: `Cliente ${i}`, alwaysWholesale: false });
+    }
     await s.configure();
     const { sent, fetchFn } = recordingFetch();
     const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), fetchFn);

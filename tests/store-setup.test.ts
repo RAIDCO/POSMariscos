@@ -1,6 +1,5 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { PinAuthorizationError } from '../src/application/pin-guard';
 import { configureConnectionAndMigrate, MIGRATIONS } from '../src/infrastructure/db/migrations';
 import { createPosRuntime } from '../src/main/dispatcher';
 import { createStore } from './helpers';
@@ -36,16 +35,29 @@ describe('Editing the catalog', () => {
     expect(past.items[0]?.presentationName).toBe('Bolsa 2 kg');
   });
 
-  it('asks for the PIN to change the price of an existing product, but not to rename it', () => {
+  it('remembers the price there was before, and who changed it', () => {
     const { service, addProduct, worker } = createStore();
     const product = addProduct();
-    expect(service.upsertProduct({ ...product, name: 'Otro' }).name).toBe('Otro');
+    service.upsertProduct({ ...product, name: 'Otro' });
+    expect(service.listAuditLogs()).toEqual([]);
+    service.upsertProduct({ ...product, retailPriceCents: 100, workerId: worker.id });
+    const [change] = service.listAuditLogs();
+    expect(change).toMatchObject({ action: 'product_price_change', workerId: worker.id });
+    expect(change?.detailJson).toContain('"before":{"retail":20000');
+  });
 
-    const cheaper = { ...product, retailPriceCents: 100, workerId: worker.id };
-    expect(() => service.upsertProduct(cheaper)).toThrow(PinAuthorizationError);
-    expect(service.listProducts()[0]?.retailPriceCents).toBe(20_000);
-    expect(service.upsertProduct({ ...cheaper, pin: '1234' }).retailPriceCents).toBe(100);
-    expect(service.listAuditLogs().map((a) => a.action)).toContain('product_price_change');
+  it('takes how much there really is and writes down the difference', () => {
+    const { db, service, addProduct, buy, worker } = createStore();
+    const product = addProduct();
+    buy(product.id, 5000);
+    const count = (countedMilli: number) =>
+      service.upsertProduct({ ...product, countedMilli, workerId: worker.id }).stockMilli;
+    expect([count(3500), count(3500), count(6000), count(0)]).toEqual([3500, 3500, 6000, 0]);
+    const fixes = db.prepare('SELECT qty_delta_milli AS d, reason FROM inventory_adjustments ORDER BY rowid').all();
+    expect(fixes.map((f) => (f as { d: number }).d)).toEqual([-1500, 2500, -3500, -2500]);
+    // Somebody has to answer for it, and nothing is saved half way.
+    expect(() => service.upsertProduct({ ...product, name: 'X', countedMilli: 1 })).toThrow('answer');
+    expect(service.listProducts()[0]?.name).toBe('Camarón');
   });
 
   it('removes a product from every screen, frees its barcode and keeps its past sales', async () => {
@@ -55,69 +67,12 @@ describe('Editing the catalog', () => {
     await sell(product.id);
     service.upsertCartItem(cart.id, product.id, null, 500);
 
-    expect(() => store.archiveProduct(product.id, worker.id, '0000')).toThrow(
-      PinAuthorizationError,
-    );
-    store.archiveProduct(product.id, worker.id, '1234');
+    store.archiveProduct(product.id, worker.id);
 
     expect(service.listProducts()).toEqual([]);
     expect(service.listCarts()[0]?.items).toEqual([]);
     expect(service.listSales()[0]?.items[0]?.productName).toBe('Camarón');
     expect(service.upsertProduct({ ...addProduct('Nuevo'), barcode: '999' }).barcode).toBe('999');
-  });
-});
-
-describe('Fridges', () => {
-  it('is optional, can be moved, and removing a fridge leaves its products without one', () => {
-    const { service, store, addProduct } = createStore();
-    expect(store.listFridges().map((f) => f.name)).toEqual(['Refri 1', 'Refri 2', 'Refri 3']);
-    const product = addProduct();
-    expect(product.fridgeId).toBeNull();
-
-    const fourth = store.saveFridge({ name: 'Hielera de la entrada' });
-    store.setProductFridge(product.id, fourth.id);
-    expect(service.listProducts()[0]?.fridgeName).toBe('Hielera de la entrada');
-
-    // Saving the product from a screen that does not mention fridges must not lose it.
-    const { fridgeId: _fridge, icon: _icon, ...withoutFridge } = service.listProducts()[0]!;
-    expect(service.upsertProduct(withoutFridge).fridgeId).toBe(fourth.id);
-
-    expect(() => store.saveFridge({ name: 'refri 1' })).toThrow('already exists');
-    store.archiveFridge(fourth.id);
-    expect(service.listProducts()[0]?.fridgeId).toBeNull();
-    expect(store.listFridges()).toHaveLength(3);
-  });
-});
-
-describe('Stock log', () => {
-  it('records entries and exits by itself, newest first, one line per event', () => {
-    const { service, store, addProduct, buy, worker, advanceMinutes } = createStore();
-    const supplier = service.createSupplier('Mar del Pacífico', null);
-    const product = addProduct();
-    service.receivePurchase({
-      supplierId: supplier.id,
-      lines: [{ productId: product.id, qtyMilli: 2000, costTotalCents: 100 }],
-    });
-    advanceMinutes(5);
-    buy(product.id, 5000);
-    advanceMinutes(5);
-    // Takes 2 kg from the first batch and 1 kg from the second: still one event.
-    service.adjustInventory({
-      productId: product.id,
-      qtyDeltaMilli: -3000,
-      reason: 'home_use',
-      workerId: worker.id,
-    });
-
-    const log = store.listStockMovements(10);
-    expect(log.map((m) => [m.kind, m.qtyMilli, m.remainingMilli])).toEqual([
-      ['home_use', 3000, null],
-      ['purchase', 5000, 4000],
-      ['purchase', 2000, 0],
-    ]);
-    expect(log[0]?.workerName).toBe('Mari');
-    expect(log[2]?.supplierName).toBe('Mar del Pacífico');
-    expect(log[2]?.at).toBe('2026-11-10T15:00:00.000Z');
   });
 });
 
@@ -152,14 +107,14 @@ describe('Cash drawer', () => {
     advanceMinutes(60);
     service.openCashCut(worker.id, 50_000);
     advanceMinutes(60);
-    service.voidSale({ saleId: sale.id, reason: 'Error', workerId: worker.id, pin: '1234' });
+    service.voidSale({ saleId: sale.id, reason: 'Error', workerId: worker.id });
 
     expect(service.listCashCuts().find((c) => c.id === monday.id)?.differenceCents).toBe(0);
     expect(service.getActiveCashCut()?.expectedCashCents).toBe(30_000); // $200 went back out today
   });
 
   it('reports profit only for the chosen period', async () => {
-    const { service, addProduct, buy, sell, worker, clock, advanceMinutes } = createStore();
+    const { service, addProduct, buy, sell, clock, advanceMinutes } = createStore();
     const product = addProduct();
     buy(product.id);
     await sell(product.id, 1000);
@@ -168,7 +123,7 @@ describe('Cash drawer', () => {
     await sell(product.id, 2000);
 
     const report = (fromIso: string | null, toIso: string | null) =>
-      service.getProfitReport('1234', worker.id, { fromIso, toIso }).totalRevenueCents;
+      service.getProfitReport({ fromIso, toIso }).totalRevenueCents;
     expect(report(null, null)).toBe(60_000);
     expect(report(today, null)).toBe(40_000);
     expect(report(null, today)).toBe(20_000);
@@ -177,7 +132,7 @@ describe('Cash drawer', () => {
 });
 
 describe('Getting the store ready', () => {
-  it('clears the sample data once, keeping people, categories, fridges and the PIN', async () => {
+  it('clears the sample data once, keeping people, categories and the passcode', async () => {
     const { service, store } = createPosRuntime(':memory:');
     const worker = service.listWorkers()[0]!;
     const cart = service.listCarts()[0]!;
@@ -187,12 +142,11 @@ describe('Getting the store ready', () => {
       cartId: cart.id,
       payments: [{ method: 'cash', amountCents: totalCents }],
     });
-    service.voidSale({ saleId: sale.id, reason: 'x', workerId: worker.id, pin: '1234' });
+    service.voidSale({ saleId: sale.id, reason: 'x', workerId: worker.id });
     service.addCashMovement({ direction: 'in', amountCents: 1, concept: 'x', workerId: worker.id });
     expect(store.getDemoDataStatus()).toEqual({ present: true, salesCount: 1 });
 
-    expect(() => store.clearDemoData(worker.id, '9999')).toThrow(PinAuthorizationError);
-    store.clearDemoData(worker.id, '1234');
+    store.clearDemoData(worker.id);
 
     // The shop's own list stays, with its prices, and is counted again.
     const products = service.listProducts();
@@ -205,9 +159,8 @@ describe('Getting the store ready', () => {
     expect(service.listWorkers()).toHaveLength(4);
     expect(service.listCategories()).toHaveLength(10);
     expect(service.listCategories()[0]?.name).toBe('Mariscos');
-    expect(store.listFridges()).toHaveLength(3);
     expect(store.getDemoDataStatus().present).toBe(false);
-    expect(() => store.clearDemoData(worker.id, '1234')).toThrow('no sample data');
+    expect(() => store.clearDemoData(worker.id)).toThrow('no sample data');
   });
 
   it('never removes the last worker or one with an open account', () => {
@@ -220,16 +173,6 @@ describe('Getting the store ready', () => {
     expect(service.listCarts()).toHaveLength(1);
     store.renameWorker(worker.id, 'María');
     expect(service.listCarts()[0]?.workerName).toBe('María');
-  });
-
-  it('changes the PIN only with the current one, and locks after repeated failures', () => {
-    const { store } = createStore();
-    expect(store.changeManagerPin('0000', '5678')).toBe(false);
-    expect(store.changeManagerPin('1234', '5678')).toBe(true);
-    expect(store.changeManagerPin('1234', '9999')).toBe(false);
-    for (let i = 0; i < 3; i++) expect(store.changeManagerPin('1234', '9999')).toBe(false);
-    expect(() => store.changeManagerPin('1234', '9999')).toThrow('locked'); // fifth failure
-    expect(() => store.changeManagerPin('5678', '9999')).toThrow('locked'); // even with the right one
   });
 });
 

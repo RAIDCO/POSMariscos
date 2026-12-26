@@ -96,11 +96,10 @@ describe('Supabase migrations on a real Postgres', () => {
       email: 'caja@tienda.mx',
       password: 'clave',
       workerId: s.worker.id,
-      pin: '1234',
     });
-    const fridge = s.store.listFridges()[0]!;
     const product = s.addProduct('Pulpo');
-    s.store.setProductFridge(product.id, fridge.id);
+    // No screen says it any more, but what is already written down still goes up.
+    s.db.prepare(`UPDATE products SET fridge_id = (SELECT id FROM fridges ORDER BY sort_order LIMIT 1)`).run();
     s.buy(product.id, 10_000);
     const sale = await s.sell(product.id, 1500);
     const upload = () => syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), postgresFetch(OWNER));
@@ -117,7 +116,7 @@ describe('Supabase migrations on a real Postgres', () => {
     }
 
     // A cancelled sale reaches the cloud, and re-sending the same data leaves it identical.
-    s.service.voidSale({ saleId: sale.id, reason: 'Error', workerId: s.worker.id, pin: '1234' });
+    s.service.voidSale({ saleId: sale.id, reason: 'Error', workerId: s.worker.id });
     await upload();
     const snapshot = await rows('select * from pos_cloud_events order by table_name, record_id');
     s.db.exec(`UPDATE sync_outbox SET status = 'pending'`);
@@ -137,7 +136,7 @@ describe('Supabase migrations on a real Postgres', () => {
       const s = createStore();
       await s.service.configureCloudSync({
         supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'sb_publishable_x',
-        email: 'caja@tienda.mx', password: 'clave', workerId: s.worker.id, pin: '1234',
+        email: 'caja@tienda.mx', password: 'clave', workerId: s.worker.id,
       });
       const res = await syncPendingOutboxWithCloud(s.ctx, s.clock.nowIso(), postgresFetch(intruder));
       expect(res.error).toContain('no tiene permiso');

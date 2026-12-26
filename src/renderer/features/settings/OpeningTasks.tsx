@@ -6,13 +6,11 @@ import { Button, Field, Panel, PinInput } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 
 export function StartFromZero({
-  pin,
   demoData,
   workerId,
   onRefresh,
   onNotify,
 }: {
-  pin: string;
   demoData: DemoDataStatusDto;
   workerId: string;
   onRefresh: () => Promise<void>;
@@ -22,7 +20,7 @@ export function StartFromZero({
 
   const clear = async () => {
     try {
-      const { backupPath } = await posClient.clearDemoData(workerId, pin);
+      const { backupPath } = await posClient.clearDemoData(workerId);
       await onRefresh();
       onNotify(`Listo, empieza de cero. Lo anterior quedó respaldado en ${backupPath}`);
     } catch (err) {
@@ -60,14 +58,17 @@ export function StartFromZero({
 }
 
 export function ChangePin({
-  pin,
-  onPinChanged,
+  factoryPin,
+  onRefresh,
   onNotify,
 }: {
-  pin: string;
-  onPinChanged: (pin: string) => void;
+  /** It is still 1234, which everybody knows. */
+  factoryPin: boolean;
+  onRefresh: () => Promise<void>;
   onNotify: Notify;
 }): React.JSX.Element {
+  const [changing, setChanging] = useState(false);
+  const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
   const mismatch = repeat !== '' && next !== repeat;
@@ -75,14 +76,17 @@ export function ChangePin({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      if (!(await posClient.changeManagerPin(pin, next))) {
-        onNotify('El PIN cambió mientras tanto. Sal de instalación y vuelve a entrar.', 'error');
+      if (!(await posClient.changeManagerPin(current, next))) {
+        setCurrent('');
+        onNotify('Esa no es la clave de ahora.', 'error');
         return;
       }
-      onPinChanged(next);
+      setCurrent('');
       setNext('');
       setRepeat('');
-      onNotify('PIN del encargado cambiado');
+      setChanging(false);
+      await onRefresh();
+      onNotify('Clave cambiada. Úsala la próxima vez que entres.');
     } catch (err) {
       onNotify(errorMessage(err), 'error');
     }
@@ -90,27 +94,48 @@ export function ChangePin({
 
   return (
     <Panel className="p-5 sm:p-6">
-      <h2 className="text-lg font-extrabold text-ink">PIN del encargado</h2>
+      <h2 className="text-lg font-extrabold text-ink">Clave del jefe</h2>
       <p className="mt-1 text-sm text-ink-muted">
-        {pin === '1234' ? (
-          <span className="font-bold text-mango">
-            Sigue siendo 1234, el de fábrica. Cámbialo antes de abrir.
-          </span>
+        {factoryPin ? (
+          <span className="font-bold text-mango">Sigue siendo 1234. Pon una que solo tú sepas.</span>
         ) : (
-          'Se pide para cancelar ventas, cambiar precios y ver la ganancia.'
+          'Con ella aparecen Productos, Ventas, Caja, Fiado y Ajustes.'
         )}
       </p>
-      <form onSubmit={(e) => void save(e)} className="mt-4 flex flex-wrap items-end gap-3">
-        <Field label="PIN nuevo, de 4 a 8 números">
-          <PinInput value={next} onChange={setNext} className="w-48" />
-        </Field>
-        <Field label={mismatch ? 'No es igual al nuevo' : 'Repite el nuevo'}>
-          <PinInput value={repeat} onChange={setRepeat} className="w-48" aria-invalid={mismatch} />
-        </Field>
-        <Button type="submit" disabled={!/^\d{4,8}$/.test(next) || next !== repeat}>
-          Cambiar PIN
+      {changing ? (
+        <form onSubmit={(e) => void save(e)} className="mt-4 space-y-3">
+          <Field label="La de ahora">
+            <PinInput value={current} onChange={setCurrent} autoFocus className="" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="La nueva" hint="De 4 a 8 números.">
+              <PinInput value={next} onChange={setNext} className="" />
+            </Field>
+            <Field
+              label="Otra vez la nueva"
+              hint={mismatch ? <span className="font-bold text-chile">No son iguales.</span> : null}
+            >
+              <PinInput value={repeat} onChange={setRepeat} className="" aria-invalid={mismatch} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setChanging(false)}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!current || !/^\d{4,8}$/.test(next) || next !== repeat}
+            >
+              Guardar clave
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button className="mt-4" onClick={() => setChanging(true)}>
+          Cambiar clave
         </Button>
-      </form>
+      )}
     </Panel>
   );
 }

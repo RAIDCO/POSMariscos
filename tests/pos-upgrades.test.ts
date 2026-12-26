@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import type { ClockPort, IdGenPort } from '../src/application/ports';
+import { PinGuard } from '../src/application/pin-guard';
 import { PosService } from '../src/application/pos-service';
-import { formatCashCutTicketText } from '../src/application/ticket-format';
 import { configureConnectionAndMigrate } from '../src/infrastructure/db/migrations';
 import { SqlitePosRepository } from '../src/infrastructure/db/sqlite-repository';
 import { EscPosReceiptPrinter } from '../src/infrastructure/hardware/printer';
@@ -25,9 +25,9 @@ function createUpgradeTestContext() {
 
   configureConnectionAndMigrate(db, clock.nowIso());
   const repo = new SqlitePosRepository(db, idGen);
-  const pinManager = new SqlitePinManager(db, clock, '1234');
+  const guard = new PinGuard(repo, new SqlitePinManager(db, clock, '1234'), clock);
   const printer = new EscPosReceiptPrinter(false);
-  const service = new PosService(repo, pinManager, printer, clock);
+  const service = new PosService(repo, guard, printer, clock);
 
   const worker = service.createWorker('Mari');
   const cart = service.listCarts()[0]!;
@@ -36,7 +36,6 @@ function createUpgradeTestContext() {
     baseUnit: 'kg',
     retailPriceCents: 24000,
     wholesalePriceCents: 21000,
-    minStockMilli: 5000,
     fastKey: true,
   });
   service.receivePurchase({
@@ -56,65 +55,20 @@ function createUpgradeTestContext() {
 }
 
 describe('POS Upgrades & Regression Guards', () => {
-  it('voidAndReloadSaleToCart preserves customerId, wholesale priceList, and line items', async () => {
-    const { service, worker, cart, shrimp } = createUpgradeTestContext();
-    const restaurant = service.upsertCustomer({
-      name: 'Mariscos El Faro',
-      phone: '449-111-2222',
-      alwaysWholesale: true,
-    });
-
+  it('says in the customer account what was taken', async () => {
+    const { service, cart, shrimp } = createUpgradeTestContext();
+    const restaurant = service.upsertCustomer({ name: 'Mariscos El Faro', alwaysWholesale: true });
     service.setCartCustomer(cart.id, restaurant.id);
     service.upsertCartItem(cart.id, shrimp.id, null, 2000); // 2 kg @ $210 wholesale = $420
-    const { sale } = await service.completeSale({
+    await service.completeSale({
       cartId: cart.id,
       payments: [{ method: 'fiado', amountCents: 42000 }],
     });
-
-    const { voidedSale, cart: reloaded } = service.voidAndReloadSaleToCart({
-      saleId: sale.id,
-      reason: 'Ajustar kilos reales en Torrey',
-      workerId: worker.id,
-      pin: '1234',
-      targetCartId: cart.id,
-    });
-
-    expect(voidedSale.status).toBe('voided');
     const charge = service.getCustomerLedger(restaurant.id).find((e) => e.kind === 'charge');
     expect(charge?.items).toEqual([{ productName: shrimp.name, qtyMilli: 2000, baseUnit: 'kg' }]);
-    expect(reloaded.customerId).toBe(restaurant.id);
-    expect(reloaded.priceList).toBe('wholesale');
-    expect(reloaded.items).toHaveLength(1);
-    expect(reloaded.totalCents).toBe(42000);
   });
 
-  it('cancel and redo keeps the price that was agreed for each line', async () => {
-    const { service, worker, cart, shrimp } = createUpgradeTestContext();
-    const line = service.upsertCartItem(cart.id, shrimp.id, null, 1000).items[0]!;
-    service.setCartItemPriceOverride(line.id, 20000, worker.id, '1234'); // $200 instead of $240
-    const { sale } = await service.completeSale({
-      cartId: cart.id,
-      payments: [{ method: 'cash', amountCents: 20000 }],
-    });
-    const input = { saleId: sale.id, reason: 'Peso', workerId: worker.id, pin: '1234', targetCartId: cart.id };
-    const { cart: reloaded } = service.voidAndReloadSaleToCart(input);
-    expect(reloaded.items[0]).toMatchObject({ unitPriceOverrideCents: 20000, effectiveUnitPriceCents: 20000 });
-    expect(reloaded.totalCents).toBe(20000);
-  });
-
-  it('cancel and redo does everything or nothing', async () => {
-    const { service, worker, cart, shrimp } = createUpgradeTestContext();
-    service.upsertCartItem(cart.id, shrimp.id, null, 1000);
-    const { sale } = await service.completeSale({
-      cartId: cart.id,
-      payments: [{ method: 'cash', amountCents: 24000 }],
-    });
-    const input = { saleId: sale.id, reason: 'Peso', workerId: worker.id, pin: '1234' };
-    expect(() => service.voidAndReloadSaleToCart({ ...input, targetCartId: 'no-existe' })).toThrow();
-    expect(service.listSales()[0]?.status).toBe('completed');
-  });
-
-  it('puts back the last removed line once, with the special price that already had the PIN', () => {
+  it('puts back the last removed line once, with its special price', () => {
     const { service, worker, cart, shrimp } = createUpgradeTestContext();
     const line = service.upsertCartItem(cart.id, shrimp.id, null, 1500).items[0]!;
     service.setCartItemPriceOverride(line.id, 20000, worker.id, '1234');
@@ -130,7 +84,7 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(service.undoRemoveCartItem(line.id).items.map((i) => i.qtyMilli)).toEqual([2500]);
   });
 
-  it('tracks card (Mercado Pago) payments separately from drawer cash in cash cuts and formats cut ticket', async () => {
+  it('tracks card (Mercado Pago) payments separately from drawer cash in cash cuts', async () => {
     const { service, worker, cart, shrimp, advanceMs } = createUpgradeTestContext();
     const cut = service.openCashCut(worker.id, 150000); // $1,500 opening cash
 
@@ -152,10 +106,6 @@ describe('POS Upgrades & Regression Guards', () => {
     expect(liveCut.id).toBe(cut.id);
     expect(liveCut.expectedCashCents).toBe(174000); // $1,500 + $240 (card excluded from drawer)
     expect(liveCut.expectedCardCents).toBe(36000);
-
-    const text = formatCashCutTicketText(liveCut);
-    expect(text).toContain('Tarjeta');
-    expect(text).toContain('$360.00');
   });
 
   it('routes thermal printing to attached Windows OS delegate when configured and falls back cleanly on error', async () => {

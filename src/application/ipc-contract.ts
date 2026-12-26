@@ -6,12 +6,10 @@ import type {
   SerialPortInfoDto,
   SystemPrinterDto,
 } from './hardware-types';
-import type { DateRangeInput, DemoDataStatusDto, FridgeDto, StockMovementDto } from './store-types';
+import type { OwnerDto } from './pin-guard';
+import type { DateRangeInput, DemoDataStatusDto } from './store-types';
 import type {
   AdjustInventoryInput,
-  AuditLogDto,
-  BatchDto,
-  BulkPriceUpdateInput,
   CartDto,
   CashCutDto,
   CategoryDto,
@@ -27,7 +25,6 @@ import type {
   ProfitReportDto,
   ReceivePurchaseInput,
   SaleDto,
-  SupplierDto,
   SyncResultDto,
   UpsertProductInput,
   VoidSaleInput,
@@ -38,22 +35,21 @@ export interface PosBootstrapData {
   workers: WorkerDto[];
   categories: CategoryDto[];
   products: ProductDto[];
-  suppliers: SupplierDto[];
-  batches: BatchDto[];
   carts: CartDto[];
   customers: CustomerDto[];
-  sales: SaleDto[];
   activeCashCut: CashCutDto | null;
   cashCuts: CashCutDto[];
   health: HealthStatusDto;
-  auditLogs: AuditLogDto[];
-  fridges: FridgeDto[];
-  stockMovements: StockMovementDto[];
+  owner: OwnerDto;
   demoData: DemoDataStatusDto;
 }
 
 export interface PosApi {
   bootstrap(): Promise<PosBootstrapData>;
+
+  /** Fails unless it is the passcode. From then on the owner's methods work, until leaving. */
+  enterAsOwner(pin: string): Promise<void>;
+  leaveOwner(): Promise<void>;
 
   // Workers & Carts (4+ Worker Tabs)
   createWorker(name: string): Promise<WorkerDto>;
@@ -71,7 +67,8 @@ export interface PosApi {
     cartItemId: string,
     unitPriceOverrideCents: Cents | null,
     workerId: string,
-    pin: string,
+    /** Not needed while the owner is inside. */
+    pin?: string,
   ): Promise<CartDto>;
   removeCartItem(cartItemId: string): Promise<CartDto>;
   undoRemoveCartItem(cartItemId: string): Promise<CartDto>;
@@ -82,27 +79,16 @@ export interface PosApi {
     input: CompleteSaleInput,
   ): Promise<{ sale: SaleDto; printResult: { printed: boolean; error?: string | undefined } }>;
   voidSale(input: VoidSaleInput): Promise<SaleDto>;
-  voidAndReloadSaleToCart(
-    input: VoidSaleInput & { targetCartId: string },
-  ): Promise<{ voidedSale: SaleDto; cart: CartDto }>;
   listSalesInRange(fromIso: string, toIso: string): Promise<SaleDto[]>;
 
-  // Products, Categories & Daily Bulk Price Update
+  // Products & stock
   createCategory(name: string): Promise<CategoryDto>;
   upsertProduct(input: UpsertProductInput): Promise<ProductDto>;
-  bulkUpdatePrices(input: BulkPriceUpdateInput): Promise<ProductDto[]>;
-  archiveProduct(productId: string, workerId: string, pin: string): Promise<void>;
+  archiveProduct(productId: string, workerId: string): Promise<void>;
   /** Photos as data URLs, by product id. */
   getProductPhotos(productIds: string[]): Promise<Record<string, string>>;
   prepareProduct(input: PrepareProductInput): Promise<ProductDto>;
 
-  // Fridges
-  saveFridge(input: { id?: string | undefined; name: string }): Promise<FridgeDto>;
-  archiveFridge(fridgeId: string): Promise<void>;
-  setProductFridge(productId: string, fridgeId: string | null): Promise<void>;
-
-  // Purchases, Batches & Inventory Adjustments
-  createSupplier(name: string, phone: string | null): Promise<SupplierDto>;
   receivePurchase(input: ReceivePurchaseInput): Promise<{ purchaseId: string; batchIds: string[] }>;
   adjustInventory(input: AdjustInventoryInput): Promise<void>;
 
@@ -124,7 +110,6 @@ export interface PosApi {
     deltaCents: Cents,
     reason: string,
     workerId: string,
-    pin: string,
   ): Promise<CustomerDto>;
 
   // Cash Cuts & Reports
@@ -136,16 +121,14 @@ export interface PosApi {
     concept: string;
     workerId: string;
   }): Promise<CashCutDto>;
-  getProfitReport(pin: string, workerId: string, range: DateRangeInput): Promise<ProfitReportDto>;
+  getProfitReport(range: DateRangeInput): Promise<ProfitReportDto>;
 
   // Operations, Backup & Sync
   syncPendingOutbox(): Promise<SyncResultDto>;
   configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto>;
   testCloudConnection(): Promise<CloudConnectionTestResultDto>;
   changeManagerPin(currentPin: string, newPin: string): Promise<boolean>;
-  /** Fails unless it is the manager's PIN. */
-  openSetup(pin: string): Promise<void>;
-  clearDemoData(workerId: string, pin: string): Promise<{ backupPath: string }>;
+  clearDemoData(workerId: string): Promise<{ backupPath: string }>;
 
   // Hardware: Thermal Printer & Electron Serial Picker
   listPrinters(): Promise<SystemPrinterDto[]>;
@@ -153,7 +136,6 @@ export interface PosApi {
   configurePrinter(config: PrinterConfigDto): Promise<PrinterConfigDto>;
   printTestTicket(): Promise<PrintResultDto>;
   reprintSaleTicket(saleId: string): Promise<PrintResultDto>;
-  printCashCutTicket(cashCutId: string): Promise<PrintResultDto>;
   openCashDrawer(workerId: string): Promise<PrintResultDto>;
   chooseSerialPort?(portId: string): Promise<void>;
   onSerialPortPicker?(cb: (ports: SerialPortInfoDto[]) => void): () => void;

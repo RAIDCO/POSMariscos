@@ -7,7 +7,7 @@
 
 /*
  * Deep sea green with blue. The menu and the main action are dark green, text is navy, and blue
- * marks wholesale and fridges. Brighter green is money coming in, mango warns and chile stops.
+ * marks wholesale. Brighter green is money coming in, mango warns and chile stops.
  * Prices, totals and weights use a condensed signage face, like a painted market price board.
  */
 @theme {
@@ -254,6 +254,11 @@
   .lazy-tile {
     content-visibility: auto;
     contain-intrinsic-size: auto 154px;
+  }
+
+  .lazy-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
   }
 
   @keyframes fade-in {

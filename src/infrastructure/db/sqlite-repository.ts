@@ -4,8 +4,6 @@ import type { DateRangeInput } from '../../application/store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
-  BatchDto,
-  BulkPriceUpdateInput,
   CartDto,
   CashCutDto,
   CategoryDto,
@@ -20,7 +18,6 @@ import type {
   ProfitReportDto,
   ReceivePurchaseInput,
   SaleDto,
-  SupplierDto,
   SyncResultDto,
   UpsertProductInput,
   WorkerDto,
@@ -36,7 +33,6 @@ import * as fiadoRepo from './repos/fiado-repo';
 import * as inventoryRepo from './repos/inventory-repo';
 import * as outboxHelper from './repos/outbox-audit-helper';
 import { getProfitReport } from './repos/profit-repo';
-import { voidSaleIntoCart } from './repos/redo-sale-repo';
 import * as salesRepo from './repos/sales-repo';
 
 export class SqlitePosRepository implements PosRepositoryPort {
@@ -86,24 +82,12 @@ export class SqlitePosRepository implements PosRepositoryPort {
   upsertProduct(input: UpsertProductInput, nowIso: string): ProductDto {
     return catalogRepo.upsertProduct(this.ctx, input, nowIso);
   }
-  bulkUpdatePrices(updates: BulkPriceUpdateInput['updates'], workerId: string, nowIso: string): void {
-    catalogRepo.bulkUpdatePrices(this.ctx, updates, workerId, nowIso);
-  }
 
-  listSuppliers(): SupplierDto[] {
-    return inventoryRepo.listSuppliers(this.ctx);
-  }
-  createSupplier(name: string, phone: string | null, nowIso: string): SupplierDto {
-    return inventoryRepo.createSupplier(this.ctx, name, phone, nowIso);
-  }
-  listActiveBatches(): BatchDto[] {
-    return inventoryRepo.listActiveBatches(this.ctx);
-  }
   receivePurchase(input: ReceivePurchaseInput, nowIso: string): { purchaseId: string; batchIds: string[] } {
     return inventoryRepo.receivePurchase(this.ctx, input, nowIso);
   }
-  adjustInventory(input: AdjustInventoryInput, pinUsed: boolean, nowIso: string): void {
-    inventoryRepo.adjustInventory(this.ctx, input, pinUsed, nowIso);
+  adjustInventory(input: AdjustInventoryInput, nowIso: string): void {
+    inventoryRepo.adjustInventory(this.ctx, input, nowIso);
   }
 
   listCarts(): CartDto[] {
@@ -156,12 +140,6 @@ export class SqlitePosRepository implements PosRepositoryPort {
   }
   voidSaleTransaction(saleId: string, reason: string, workerId: string, nowIso: string): SaleDto {
     return salesRepo.voidSaleTransaction(this.ctx, saleId, reason, workerId, nowIso);
-  }
-  voidSaleIntoCart(
-    input: { saleId: string; reason: string; workerId: string; targetCartId: string },
-    nowIso: string,
-  ): { voidedSale: SaleDto; cart: CartDto } {
-    return voidSaleIntoCart(this.ctx, input, nowIso);
   }
   listSales(limit?: number): SaleDto[] {
     return salesRepo.listSales(this.ctx, limit);
@@ -249,7 +227,7 @@ export class SqlitePosRepository implements PosRepositoryPort {
   syncPendingOutbox(nowIso: string): Promise<SyncResultDto> {
     return cloudSyncRepo.syncPendingOutboxWithCloud(this.ctx, nowIso);
   }
-  configureCloudSync(input: Omit<ConfigureCloudSyncInput, 'pin'>, nowIso: string): Promise<CloudSyncStatusDto> {
+  configureCloudSync(input: ConfigureCloudSyncInput, nowIso: string): Promise<CloudSyncStatusDto> {
     return cloudSyncRepo.configureCloudSync(this.ctx, input, nowIso);
   }
   testCloudConnection(): Promise<CloudConnectionTestResultDto> {

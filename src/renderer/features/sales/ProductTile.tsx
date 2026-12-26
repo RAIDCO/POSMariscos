@@ -91,10 +91,7 @@ export function ProductTile({
               </>
             )}
           </span>
-          <span className="mt-1 truncate text-[13px] text-ink-muted">
-            {stockLine(product)}
-            {product.fridgeName && `, ${product.fridgeName}`}
-          </span>
+          <span className="mt-1 truncate text-[13px] text-ink-muted">{stockLine(product)}</span>
         </span>
         {inCartMilli > 0 && (
           <span
@@ -110,7 +107,7 @@ export function ProductTile({
         {pending ? (
           <QuickButton onClick={() => onOpen(product, null)}>{prepareLabel(product)}</QuickButton>
         ) : outOfStock ? (
-          <QuickButton onClick={() => onRestock(product.id)}>Registrar compra</QuickButton>
+          <QuickButton onClick={() => onRestock(product.id)}>Agregar más</QuickButton>
         ) : (
           quick.map((q) => (
             <QuickButton

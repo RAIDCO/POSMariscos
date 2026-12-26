@@ -19,14 +19,19 @@ export function NumPad({
   onChange,
   fresh = false,
   maxDecimals = 2,
+  code = false,
   className = '',
 }: {
   value: string;
   onChange: (value: string) => void;
   fresh?: boolean | undefined;
   maxDecimals?: number | undefined;
+  /** For a passcode, where a zero at the start counts. */
+  code?: boolean | undefined;
   className?: string | undefined;
 }): React.JSX.Element {
+  const press = (key: string) =>
+    code && key !== '⌫' ? value + key : pressKey(value, key, fresh, maxDecimals);
   return (
     <div
       className={`grid grid-cols-3 gap-1.5 ${className}`}
@@ -39,10 +44,12 @@ export function NumPad({
           type="button"
           // Keeps the cursor in the field, so the physical keyboard goes on working.
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onChange(pressKey(value, key, fresh, maxDecimals))}
+          onClick={() => onChange(press(key))}
           aria-label={key === '⌫' ? 'Borrar' : key === '.' ? 'Punto' : key}
-          disabled={key === '.' && maxDecimals === 0}
-          className="numerals flex min-h-[54px] items-center justify-center rounded-xl bg-sunk text-[28px] font-bold text-ink transition-colors select-none hover:bg-line active:bg-pino active:text-white disabled:opacity-30"
+          disabled={key === '.' && (code || maxDecimals === 0)}
+          className={`numerals flex min-h-[54px] items-center justify-center rounded-xl bg-sunk text-[28px] font-bold text-ink transition-colors select-none hover:bg-line active:bg-pino active:text-white disabled:opacity-30 ${
+            code && key === '.' ? 'invisible' : ''
+          }`}
         >
           {key === '⌫' ? <Delete className="h-6 w-6" /> : key}
         </button>

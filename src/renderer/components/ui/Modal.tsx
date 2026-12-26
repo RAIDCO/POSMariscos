@@ -1,6 +1,9 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+
+/** The open dialogs, the one on top last: Escape closes only that one. */
+const stack: symbol[] = [];
 
 interface ModalProps {
   title: React.ReactNode;
@@ -19,13 +22,23 @@ export function Modal({
 }: ModalProps): React.JSX.Element {
   const titleId = useId();
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const me = Symbol('dialog');
+    stack.push(me);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && stack.at(-1) === me) onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      stack.splice(stack.indexOf(me), 1);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   // Outside the page's own markup, so a dialog can be opened from inside a form.
   return createPortal(

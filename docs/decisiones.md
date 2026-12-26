@@ -122,3 +122,13 @@
   2. **Si una pantalla se rompe** aparece un aviso con el botón *Seguir*, y el menú sigue funcionando.
   3. **Existencias antes de cobrar:** se avisa al tocar *Cobrar*, no cuando el cliente ya pagó.
   4. `tests/random-days.test.ts` hace días de tienda al azar y revisa las cuentas después de cada paso. `RANDOM_DAYS=200` hace muchos más.
+
+## 2026-12-26 — ADR-20: Más simple, y lo del jefe aparte
+- **Contexto:** El programa tenía más de lo que la tienda usa, y cualquiera veía todo. Se pidió dejar Vender como pantalla principal y lo demás detrás de una clave.
+- **Decisión:**
+  1. **Al abrir solo está Vender.** La clave del jefe hace aparecer *Productos, Ventas, Caja, Fiado y Ajustes*; *Salir* las esconde. Se esconden solas a los 10 minutos sin tocar nada. Reemplaza el PIN que se pedía en cada acción.
+  2. **La puerta está en el proceso principal**, no en la pantalla: `METHOD_ACCESS` dice qué puede cualquiera y qué solo el jefe. Lo que no está en la lista no existe.
+  3. **Una sección, una página.** Ya no hay pestañas dentro de cada sección.
+  4. **Se quitó:** pedidos, refris, entradas y salidas, precios del día, proveedores, editor de cajas y bolsas, mínimo por surtir, corregir venta, contador de billetes, corte impreso y la bitácora en pantalla.
+  5. **Los datos no se borran.** Las tablas y columnas siguen en la base y en la nube; el movimiento de producto y la bitácora se siguen anotando. Si algo hace falta, se puede regresar.
+  6. **Cancelar una venta** ya no pide motivo ni clave: solo confirmar, porque el jefe ya entró.

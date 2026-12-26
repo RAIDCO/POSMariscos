@@ -23,15 +23,12 @@ const read = (parse: (text: string) => number, text: string): number | null => {
 export function PrepareModal({
   product,
   workerId,
-  saveLabel,
   onReady,
   onClose,
   onNotify,
 }: {
   product: ProductDto;
   workerId: string;
-  /** What happens next: "Guardar y vender" at the counter, only "Guardar" in the inventory. */
-  saveLabel: string;
   onReady: (product: ProductDto) => Promise<void>;
   onClose: () => void;
   onNotify: Notify;
@@ -98,7 +95,7 @@ export function PrepareModal({
           {asksCount && (
             <Field
               label={isKg ? '¿Cuántos kilos hay?' : '¿Cuántas piezas hay?'}
-              hint="Más o menos está bien. Luego se corrige en Inventario."
+              hint="Más o menos está bien. Luego se corrige en Productos."
             >
               <input
                 type="text"
@@ -118,7 +115,7 @@ export function PrepareModal({
             Cancelar
           </Button>
           <Button type="submit" variant="primary" size="lg" disabled={!ready || saving}>
-            {saving ? 'Guardando…' : saveLabel}
+            {saving ? 'Guardando…' : 'Guardar y vender'}
           </Button>
         </ModalActions>
       </form>

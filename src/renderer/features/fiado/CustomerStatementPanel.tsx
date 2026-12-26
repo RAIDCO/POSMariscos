@@ -1,39 +1,39 @@
 import React, { useState } from 'react';
-import type { CustomerDto, FiadoLedgerEntryDto, WorkerDto } from '../../../application/types';
+import type { CustomerDto, FiadoLedgerEntryDto } from '../../../application/types';
 import { formatMxn, formatQty, parsePesosToCents } from '../../../domain/format';
 import { posClient } from '../../api';
 import type { Notify } from '../../components/layout/navigation-types';
 import { Button, Field, SegmentedControl } from '../../components/ui/controls';
 import { errorMessage } from '../../error-messages';
 import { formatDateTime } from '../../format-time';
-import { BalanceFix } from './BalanceFix';
+import { BalanceModal } from './BalanceModal';
 
 interface CustomerStatementPanelProps {
   customer: CustomerDto;
   ledger: FiadoLedgerEntryDto[];
+  workerId: string;
   onEdit: () => void;
-  workers: WorkerDto[];
-  onRefreshLedger: () => Promise<void>;
+  onRefresh: () => Promise<void>;
   onNotify: Notify;
 }
 
 const KIND_LABEL: Record<FiadoLedgerEntryDto['kind'], string> = {
   charge: 'Compra a fiado',
   payment: 'Abono',
-  adjustment: 'Corrección o cancelación',
+  adjustment: 'Corrección',
 };
 
 export function CustomerStatementPanel({
   customer,
   ledger,
+  workerId,
   onEdit,
-  workers,
-  onRefreshLedger,
+  onRefresh,
   onNotify,
 }: CustomerStatementPanelProps): React.JSX.Element {
   const [payAmount, setPayAmount] = useState<string>('');
   const [payMethod, setPayMethod] = useState<'cash' | 'transfer'>('cash');
-  const [showAdjust, setShowAdjust] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const owes = customer.fiadoBalanceCents > 0;
 
   const handlePayment = async (e: React.FormEvent) => {
@@ -42,7 +42,7 @@ export function CustomerStatementPanel({
       const cents = parsePesosToCents(payAmount.replace(/[$,]/g, ''));
       await posClient.recordFiadoPayment(customer.id, cents, payMethod);
       setPayAmount('');
-      await onRefreshLedger();
+      await onRefresh();
       onNotify(`Abono de ${formatMxn(cents)} registrado para ${customer.name}`);
     } catch (err) {
       onNotify(errorMessage(err), 'error');
@@ -57,18 +57,23 @@ export function CustomerStatementPanel({
             <h2 className="text-2xl font-extrabold text-ink">{customer.name}</h2>
             <p className="text-sm text-ink-muted">
               {customer.phone ?? 'Sin teléfono'}
-              {customer.alwaysWholesale && ', precio de mayoreo siempre'}
+              {customer.alwaysWholesale && ', precio de mayoreo'}
             </p>
-            <Button size="sm" variant="ghost" className="mt-1 -ml-2.5" onClick={onEdit}>
-              Cambiar datos
-            </Button>
+            <div className="mt-1 -ml-2.5 flex flex-wrap">
+              <Button size="sm" variant="ghost" onClick={onEdit}>
+                Cambiar datos
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setFixing(true)}>
+                Corregir lo que debe
+              </Button>
+            </div>
           </div>
           <div className="text-right">
             <div className="text-sm font-bold text-ink-muted">
               {owes ? 'Debe' : customer.fiadoBalanceCents < 0 ? 'Tiene a favor' : 'Saldo'}
             </div>
             <div
-              className={`numerals text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}
+              className={`numerals mt-1 text-6xl font-extrabold ${owes ? 'text-mango' : 'text-limon'}`}
             >
               {formatMxn(Math.abs(customer.fiadoBalanceCents))}
             </div>
@@ -118,28 +123,9 @@ export function CustomerStatementPanel({
       </section>
 
       <section className="min-h-0 overflow-hidden rounded-2xl border border-line bg-surface">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h3 className="font-extrabold text-ink">Movimientos</h3>
-          <Button size="sm" variant="ghost" onClick={() => setShowAdjust((v) => !v)}>
-            {showAdjust ? 'Cerrar' : 'Corregir saldo'}
-          </Button>
-        </div>
-
-        {showAdjust && (
-          <BalanceFix
-            customer={customer}
-            workerId={workers[0]?.id ?? ''}
-            onDone={async () => {
-              setShowAdjust(false);
-              await onRefreshLedger();
-            }}
-            onNotify={onNotify}
-          />
-        )}
-
         {ledger.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-ink-muted">
-            {customer.name} todavía no tiene compras a fiado.
+            {customer.name} todavía no ha comprado a fiado.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -148,7 +134,6 @@ export function CustomerStatementPanel({
                 <tr>
                   <th>Fecha</th>
                   <th>Movimiento</th>
-                  <th>Pago</th>
                   <th className="num">Importe</th>
                 </tr>
               </thead>
@@ -159,7 +144,12 @@ export function CustomerStatementPanel({
                       {formatDateTime(entry.createdAt)}
                     </td>
                     <td className="text-ink">
-                      <span className="font-bold">{KIND_LABEL[entry.kind]}</span>
+                      <span className="font-bold">
+                        {KIND_LABEL[entry.kind]}
+                        {entry.method === 'cash' && ' en efectivo'}
+                        {entry.method === 'transfer' && ' por transferencia'}
+                        {entry.method === 'card' && ' con tarjeta'}
+                      </span>
                       {entry.kind === 'charge' && entry.items.length > 0 && (
                         <span className="block text-[13px] text-ink-muted">
                           {entry.items
@@ -167,13 +157,6 @@ export function CustomerStatementPanel({
                             .join(', ')}
                         </span>
                       )}
-                    </td>
-                    <td className="text-ink-muted">
-                      {entry.method === 'cash'
-                        ? 'Efectivo'
-                        : entry.method === 'transfer'
-                          ? 'Transferencia'
-                          : ''}
                     </td>
                     <td
                       className={`num numerals text-xl font-bold ${entry.amountCents > 0 ? 'text-mango' : 'text-limon'}`}
@@ -188,6 +171,16 @@ export function CustomerStatementPanel({
           </div>
         )}
       </section>
+
+      {fixing && (
+        <BalanceModal
+          customer={customer}
+          workerId={workerId}
+          onRefresh={onRefresh}
+          onClose={() => setFixing(false)}
+          onNotify={onNotify}
+        />
+      )}
     </div>
   );
 }

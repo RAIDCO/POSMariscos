@@ -4,10 +4,11 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
 import type { PosBootstrapData } from '../application/ipc-contract';
-import { PinGuard } from '../application/pin-guard';
-import type { ClockPort, IdGenPort, PinPort } from '../application/ports';
+import { FACTORY_PIN, PinGuard } from '../application/pin-guard';
+import type { ClockPort, IdGenPort } from '../application/ports';
 import { MAX_CENTS } from '../domain/money';
 import { PosService } from '../application/pos-service';
+import { METHOD_ACCESS } from '../application/rpc-client';
 import { StoreService } from '../application/store-service';
 import { configureConnectionAndMigrate } from '../infrastructure/db/migrations';
 import { compactOutbox } from '../infrastructure/db/repos/cloud-sync-repo';
@@ -20,7 +21,6 @@ import { SqlitePinManager } from '../infrastructure/security/pin-manager';
 import type { SecretCipher } from '../infrastructure/sync/cloud-credentials';
 import {
   adjustInventorySchema,
-  bulkUpdatePricesSchema,
   completeSaleSchema,
   configureCloudSyncSchema,
   centsSchema,
@@ -32,7 +32,6 @@ import {
   receivePurchaseSchema,
   upsertCustomerSchema,
   upsertProductSchema,
-  voidAndReloadSchema,
   voidSaleSchema,
 } from './rpc-schemas';
 import { loadSavedPrinterConfig, savePrinterConfig } from './printer-settings';
@@ -42,7 +41,7 @@ export interface PosRuntime {
   db: Database.Database;
   service: PosService;
   store: StoreService;
-  pinManager: PinPort;
+  guard: PinGuard;
   printer: EscPosReceiptPrinter;
 }
 
@@ -62,43 +61,31 @@ export function createPosRuntime(
   configureConnectionAndMigrate(db, clock.nowIso(), backupDir);
   const repo = new SqlitePosRepository(db, idGen, backupDir, cipher);
   const storeRepo = new SqliteStoreRepository(repo.ctx);
-  const pinManager = new SqlitePinManager(db, clock, '1234');
+  const guard = new PinGuard(repo, new SqlitePinManager(db, clock, FACTORY_PIN), clock);
   const printer = new EscPosReceiptPrinter(false);
   const savedPrinter = loadSavedPrinterConfig(db);
   if (savedPrinter) printer.configure(savedPrinter);
 
-  const service = new PosService(repo, pinManager, printer, clock);
+  const service = new PosService(repo, guard, printer, clock);
   seedMariscosDatabaseIfEmpty(db, repo, clock.nowMs());
   loadProductListOnce(repo.ctx, clock.nowIso());
   compactOutbox(repo.ctx);
-  const store = new StoreService(
-    storeRepo,
-    repo,
-    new PinGuard(repo, pinManager, clock),
-    pinManager,
-    printer,
-    clock,
-  );
-  return { db, service, store, pinManager, printer };
+  const store = new StoreService(storeRepo, repo, printer, clock);
+  return { db, service, store, guard, printer };
 }
 
-export function buildBootstrapData({ service, store }: PosRuntime): PosBootstrapData {
+export function buildBootstrapData({ service, store, guard }: PosRuntime): PosBootstrapData {
   return {
-    fridges: store.listFridges(),
-    stockMovements: store.listStockMovements(300),
+    owner: guard.owner,
     demoData: store.getDemoDataStatus(),
     workers: service.listWorkers(),
     categories: service.listCategories(),
     products: service.listProducts(),
-    suppliers: service.listSuppliers(),
-    batches: service.listActiveBatches(),
     carts: service.listCarts(),
     customers: service.listCustomers(),
-    sales: service.listSales(50),
     activeCashCut: service.getActiveCashCut(),
     cashCuts: service.listCashCuts(),
     health: service.getHealthStatus(),
-    auditLogs: service.listAuditLogs(40),
   };
 }
 
@@ -110,6 +97,11 @@ export async function dispatchPosMethod(
   rawArgs: unknown[],
 ): Promise<unknown> {
   const { service, db } = runtime;
+  // A method nobody listed is refused too: forgetting it must not leave a door open.
+  if (!Object.hasOwn(METHOD_ACCESS, method)) throw new Error(`Unknown POS RPC method: ${method}`);
+  if (METHOD_ACCESS[method as keyof typeof METHOD_ACCESS] === 'owner') {
+    runtime.guard.requireOwner({ action: method });
+  }
 
   const storeMethod = Object.hasOwn(storeRpcMethods, method) ? storeRpcMethods[method] : undefined;
   if (storeMethod) return storeMethod(runtime, rawArgs);
@@ -137,7 +129,7 @@ export async function dispatchPosMethod(
     }
     case 'setCartItemPriceOverride': {
       const [cartItemId, unitPriceOverrideCents, workerId, pin] = z
-        .tuple([id, centsSchema.nullable(), id, id])
+        .tuple([id, centsSchema.nullable(), id, id.optional()])
         .parse(rawArgs);
       return service.setCartItemPriceOverride(cartItemId, unitPriceOverrideCents, workerId, pin);
     }
@@ -161,10 +153,6 @@ export async function dispatchPosMethod(
       const [input] = z.tuple([voidSaleSchema]).parse(rawArgs);
       return service.voidSale(input);
     }
-    case 'voidAndReloadSaleToCart': {
-      const [input] = z.tuple([voidAndReloadSchema]).parse(rawArgs);
-      return service.voidAndReloadSaleToCart(input);
-    }
     case 'createCategory': {
       const [name] = z.tuple([z.string().min(1).max(80)]).parse(rawArgs);
       return service.createCategory(name);
@@ -172,14 +160,6 @@ export async function dispatchPosMethod(
     case 'upsertProduct': {
       const [input] = z.tuple([upsertProductSchema]).parse(rawArgs);
       return service.upsertProduct(input);
-    }
-    case 'bulkUpdatePrices': {
-      const [input] = z.tuple([bulkUpdatePricesSchema]).parse(rawArgs);
-      return service.bulkUpdatePrices(input);
-    }
-    case 'createSupplier': {
-      const [name, phone] = z.tuple([id, z.string().nullable()]).parse(rawArgs);
-      return service.createSupplier(name, phone);
     }
     case 'receivePurchase': {
       const [input] = z.tuple([receivePurchaseSchema]).parse(rawArgs);
@@ -205,10 +185,10 @@ export async function dispatchPosMethod(
       return service.recordFiadoPayment(customerId, amountCents, method);
     }
     case 'adjustFiadoBalance': {
-      const [customerId, deltaCents, reason, workerId, pin] = z
-        .tuple([id, z.number().int().min(-MAX_CENTS).max(MAX_CENTS), id, id, id])
+      const [customerId, deltaCents, reason, workerId] = z
+        .tuple([id, z.number().int().min(-MAX_CENTS).max(MAX_CENTS), id, id])
         .parse(rawArgs);
-      return service.adjustFiadoBalance(customerId, deltaCents, reason, workerId, pin);
+      return service.adjustFiadoBalance(customerId, deltaCents, reason, workerId);
     }
     case 'openCashCut': {
       const [workerId, openingCashCents] = z.tuple([id, centsSchema]).parse(rawArgs);
@@ -219,8 +199,8 @@ export async function dispatchPosMethod(
       return service.closeCashCut(cashCutId, countedCashCents);
     }
     case 'getProfitReport': {
-      const [pin, workerId, range] = z.tuple([id, id, dateRangeSchema]).parse(rawArgs);
-      return service.getProfitReport(pin, workerId, range);
+      const [range] = z.tuple([dateRangeSchema]).parse(rawArgs);
+      return service.getProfitReport(range);
     }
     case 'syncPendingOutbox':
       return service.syncPendingOutbox();
@@ -245,10 +225,6 @@ export async function dispatchPosMethod(
     case 'reprintSaleTicket': {
       const [saleId] = z.tuple([id]).parse(rawArgs);
       return service.reprintSaleTicket(saleId);
-    }
-    case 'printCashCutTicket': {
-      const [cashCutId] = z.tuple([id]).parse(rawArgs);
-      return service.printCashCutTicket(cashCutId);
     }
     default:
       throw new Error(`Unknown POS RPC method: ${method}`);

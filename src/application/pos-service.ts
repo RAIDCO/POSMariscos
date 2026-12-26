@@ -3,18 +3,15 @@ import type { PaymentMethod, PriceList } from '../domain/pricing';
 import type { PrinterConfigDto, PrintResultDto, SystemPrinterDto } from './hardware-types';
 import type {
   ClockPort,
-  PinPort,
   PosRepositoryPort,
   ReceiptPrinterPort,
   RemovedCartLine,
 } from './ports';
-import { PinAuthorizationError, PinGuard } from './pin-guard';
+import type { PinGuard } from './pin-guard';
 import type { DateRangeInput } from './store-types';
 import type {
   AdjustInventoryInput,
   AuditLogDto,
-  BatchDto,
-  BulkPriceUpdateInput,
   CartDto,
   CashCutDto,
   CategoryDto,
@@ -29,37 +26,25 @@ import type {
   ProfitReportDto,
   ReceivePurchaseInput,
   SaleDto,
-  SupplierDto,
   SyncResultDto,
   UpsertProductInput,
   VoidSaleInput,
   WorkerDto,
 } from './types';
 
-export { PinAuthorizationError };
-
+/**
+ * What the shop does. Who may ask for each thing is decided at the door (rpc-client.ts), except
+ * the special price, which the counter can get with the passcode.
+ */
 export class PosService {
-  private readonly pinGuard: PinGuard;
   private lastRemovedLine: RemovedCartLine | null = null;
 
   constructor(
     private readonly repo: PosRepositoryPort,
-    pinPort: PinPort,
+    private readonly guard: PinGuard,
     private readonly printer: ReceiptPrinterPort,
     private readonly clock: ClockPort,
-  ) {
-    this.pinGuard = new PinGuard(repo, pinPort, clock);
-  }
-
-  private requirePin(
-    pin: string | undefined,
-    action: string,
-    workerId: string | null,
-    entity: string | null,
-    entityId: string | null,
-  ): void {
-    this.pinGuard.require(pin, { action, workerId, entity, entityId });
-  }
+  ) {}
 
   listWorkers(): WorkerDto[] { return this.repo.listWorkers(); }
   createWorker(name: string): WorkerDto { return this.repo.createWorker(name); }
@@ -67,18 +52,17 @@ export class PosService {
   createCategory(name: string): CategoryDto { return this.repo.createCategory(name); }
   listProducts(): ProductDto[] { return this.repo.listProducts(); }
 
-  /** Changing the price of an existing product needs the PIN, like any other price change. */
+  /** A new price or a corrected count leaves a trace of what there was before. */
   upsertProduct(input: UpsertProductInput): ProductDto {
     const current = input.id ? this.listProducts().find((p) => p.id === input.id) : undefined;
     const priceChanged =
       current !== undefined &&
-      // Until somebody says the first price there is none to protect.
+      // Before the first price there was none to remember.
       current.retailPriceCents !== 0 &&
       (current.retailPriceCents !== input.retailPriceCents ||
         current.wholesalePriceCents !== input.wholesalePriceCents);
     if (!priceChanged) return this.repo.upsertProduct(input, this.clock.nowIso());
 
-    this.requirePin(input.pin, 'product_price_change', input.workerId ?? null, 'product', current.id);
     const saved = this.repo.upsertProduct(input, this.clock.nowIso());
     this.repo.recordAudit({
       action: 'product_price_change',
@@ -95,17 +79,6 @@ export class PosService {
     return saved;
   }
 
-  bulkUpdatePrices(input: BulkPriceUpdateInput): ProductDto[] {
-    this.requirePin(input.pin, 'bulk_price_update', input.workerId, 'products', null);
-    this.repo.bulkUpdatePrices(input.updates, input.workerId, this.clock.nowIso());
-    return this.listProducts();
-  }
-
-  listSuppliers(): SupplierDto[] { return this.repo.listSuppliers(); }
-  createSupplier(name: string, phone: string | null): SupplierDto {
-    return this.repo.createSupplier(name, phone, this.clock.nowIso());
-  }
-  listActiveBatches(): BatchDto[] { return this.repo.listActiveBatches(); }
   receivePurchase(input: ReceivePurchaseInput): { purchaseId: string; batchIds: string[] } {
     return this.repo.receivePurchase(input, this.clock.nowIso());
   }
@@ -114,13 +87,7 @@ export class PosService {
     if (input.qtyDeltaMilli > 0 && input.reason !== 'count_fix') {
       throw new RangeError('Only a count can add stock');
     }
-    const needsPin =
-      input.reason === 'count_fix' ||
-      (input.reason !== 'home_use' && Math.abs(input.qtyDeltaMilli) >= 5000);
-    if (needsPin) {
-      this.requirePin(input.pin, 'inventory_adjustment', input.workerId, 'product', input.productId);
-    }
-    this.repo.adjustInventory(input, needsPin, this.clock.nowIso());
+    this.repo.adjustInventory(input, this.clock.nowIso());
   }
 
   listCarts(): CartDto[] { return this.repo.listCarts(); }
@@ -137,16 +104,18 @@ export class PosService {
     cartItemId: string,
     unitPriceOverrideCents: Cents | null,
     workerId: string,
-    pin: string,
+    pin?: string,
   ): CartDto {
-    this.requirePin(pin, 'cart_line_price_override', workerId, 'cart_item', cartItemId);
+    this.guard.authorize(pin, {
+      action: 'cart_line_price_override', workerId, entity: 'cart_item', entityId: cartItemId,
+    });
     return this.repo.setCartItemPriceOverride(cartItemId, unitPriceOverrideCents, workerId, this.clock.nowIso());
   }
   removeCartItem(cartItemId: string): CartDto {
     this.lastRemovedLine = this.repo.getCartLine(cartItemId);
     return this.repo.removeCartItem(cartItemId, this.clock.nowIso());
   }
-  /** Only the last removed line, and only once. Its special price already had the PIN. */
+  /** Only the last removed line, and only once. Its special price was already allowed. */
   undoRemoveCartItem(cartItemId: string): CartDto {
     const line = this.lastRemovedLine;
     if (line?.id !== cartItemId) throw new Error('Nothing to undo');
@@ -184,15 +153,7 @@ export class PosService {
   }
 
   voidSale(input: VoidSaleInput): SaleDto {
-    this.requirePin(input.pin, 'void_sale', input.workerId, 'sale', input.saleId);
     return this.repo.voidSaleTransaction(input.saleId, input.reason, input.workerId, this.clock.nowIso());
-  }
-
-  voidAndReloadSaleToCart(
-    input: VoidSaleInput & { targetCartId: string },
-  ): { voidedSale: SaleDto; cart: CartDto } {
-    this.requirePin(input.pin, 'void_sale', input.workerId, 'sale', input.saleId);
-    return this.repo.voidSaleIntoCart(input, this.clock.nowIso());
   }
 
   async reprintSaleTicket(saleId: string): Promise<PrintResultDto> {
@@ -203,12 +164,6 @@ export class PosService {
     } catch (err) {
       return { printed: false, error: err instanceof Error ? err.message : String(err) };
     }
-  }
-
-  async printCashCutTicket(cashCutId: string): Promise<PrintResultDto> {
-    const cut = this.repo.listCashCuts().find((c) => c.id === cashCutId);
-    if (!cut) throw new Error(`Cash cut ${cashCutId} not found`);
-    return this.printer.printCashCut(cut);
   }
 
   async printTestTicket(): Promise<PrintResultDto> {
@@ -246,8 +201,7 @@ export class PosService {
   recordFiadoPayment(customerId: string, amountCents: Cents, method: Exclude<PaymentMethod, 'fiado'>): CustomerDto {
     return this.repo.recordFiadoPayment(customerId, amountCents, method, this.clock.nowIso());
   }
-  adjustFiadoBalance(customerId: string, deltaCents: Cents, reason: string, workerId: string, pin: string): CustomerDto {
-    this.requirePin(pin, 'adjust_fiado_balance', workerId, 'customer', customerId);
+  adjustFiadoBalance(customerId: string, deltaCents: Cents, reason: string, workerId: string): CustomerDto {
     return this.repo.adjustFiadoBalance(customerId, deltaCents, reason, workerId, this.clock.nowIso());
   }
 
@@ -269,29 +223,15 @@ export class PosService {
     return this.repo.addCashMovement(input, this.clock.nowIso());
   }
 
-  getProfitReport(pin: string, workerId: string, range?: DateRangeInput): ProfitReportDto {
-    this.requirePin(pin, 'view_profit_report', workerId, 'reports', null);
-    this.repo.recordAudit({
-      action: 'view_profit_report',
-      entity: 'reports',
-      entityId: null,
-      workerId,
-      pinUsed: true,
-      detail: { fromIso: range?.fromIso ?? null, toIso: range?.toIso ?? null },
-      nowIso: this.clock.nowIso(),
-    });
-    return this.repo.getProfitReport(range);
-  }
+  getProfitReport(range?: DateRangeInput): ProfitReportDto { return this.repo.getProfitReport(range); }
   listAuditLogs(limit?: number): AuditLogDto[] { return this.repo.listAuditLogs(limit); }
   getHealthStatus(): HealthStatusDto { return this.repo.getHealthStatus(this.printer.getStatus()); }
   createBackup(): { backupPath: string; createdAt: string } { return this.repo.createBackup(this.clock.nowIso()); }
   /** Uploads what is pending. Without a cloud configured it does nothing and everything waits. */
   syncPendingOutbox(): Promise<SyncResultDto> { return this.repo.syncPendingOutbox(this.clock.nowIso()); }
 
-  async configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto> {
-    this.requirePin(input.pin, 'configure_cloud_sync', input.workerId, 'settings', 'supabase_sync');
-    const { pin: _pin, ...settings } = input;
-    return this.repo.configureCloudSync(settings, this.clock.nowIso());
+  configureCloudSync(input: ConfigureCloudSyncInput): Promise<CloudSyncStatusDto> {
+    return this.repo.configureCloudSync(input, this.clock.nowIso());
   }
 
   testCloudConnection(): Promise<CloudConnectionTestResultDto> {

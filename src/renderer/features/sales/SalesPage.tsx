@@ -10,7 +10,7 @@ import type {
 } from '../../../application/types';
 import type { PaymentLine, PriceList } from '../../../domain/pricing';
 import { posClient } from '../../api';
-import { copyText } from '../../components/copy-text';
+import { copyTicket } from '../../components/copy-text';
 import type { PrinterStatus } from '../../components/hardware/HardwareContext';
 import type { Notify } from '../../components/layout/navigation-types';
 import { searchProducts } from '../../components/products/product-search';
@@ -38,6 +38,10 @@ interface SalesPageProps {
   customers: CustomerDto[];
   printerStatus: PrinterStatus;
   scanRequest: ScanRequest | null;
+  /** The owner is in: a special price does not ask for the passcode again. */
+  ownerInside: boolean;
+  /** Something else is open on top of this screen. */
+  covered: boolean;
   cashOpen: boolean;
   onOpenCash: () => void;
   onRestock: (productId: string) => void;
@@ -58,6 +62,8 @@ export function SalesPage({
   customers,
   printerStatus,
   scanRequest,
+  ownerInside,
+  covered,
   cashOpen,
   onOpenCash,
   onRestock,
@@ -88,7 +94,9 @@ export function SalesPage({
     onRefresh,
     onNotify,
   });
-  const modalOpen = Boolean(weighTarget || overrideItem || checkoutOpen || receipt || preparing);
+  const modalOpen = Boolean(
+    covered || weighTarget || overrideItem || checkoutOpen || receipt || preparing,
+  );
 
   const handleWeigh = useCallback((target: WeighTarget | null) => {
     setReceipt(null);
@@ -260,23 +268,10 @@ export function SalesPage({
       {overrideItem && (
         <PriceOverrideModal
           item={overrideItem}
-          onConfirm={(cents, pin) => {
-            void (async () => {
-              try {
-                await posClient.setCartItemPriceOverride(
-                  overrideItem.id,
-                  cents,
-                  activeCart.workerId,
-                  pin,
-                );
-                setOverrideItem(null);
-                await onRefresh();
-                onNotify('Precio especial aplicado');
-              } catch (err) {
-                onNotify(errorMessage(err), 'error');
-              }
-            })();
-          }}
+          workerId={activeCart.workerId}
+          asksPin={!ownerInside}
+          onRefresh={onRefresh}
+          onNotify={onNotify}
           onClose={() => setOverrideItem(null)}
         />
       )}
@@ -297,7 +292,7 @@ export function SalesPage({
         <ReceiptModal
           receipt={receipt}
           ticketText={formatSaleTicketText(receipt.sale)}
-          onCopy={() => copyText(formatSaleTicketText(receipt.sale), 'Ticket', onNotify)}
+          onCopy={() => copyTicket(formatSaleTicketText(receipt.sale), onNotify)}
           onClose={() => setReceipt(null)}
         />
       )}

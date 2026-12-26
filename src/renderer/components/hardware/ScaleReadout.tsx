@@ -30,53 +30,54 @@ export function describeScale(scale: ScaleApi): { text: string; tone: string } {
 export const formatKg = (milli: number | null): string =>
   milli === null ? '--.---' : (milli / 1000).toFixed(3);
 
-/** The weight at the top of Vender. Only there while a scale is connected. */
+/** The weight at the top of Vender, or the way to connect the scale while there is none. */
 export function ScaleChip(): React.JSX.Element {
-  const { scale, openHardwarePage } = useHardware();
-  const connected = scale.mode === 'live' || scale.mode === 'practice';
+  const { scale } = useHardware();
   const status = describeScale(scale);
+
+  if (scale.mode === 'off' || scale.mode === 'connecting') {
+    return (
+      <button
+        type="button"
+        disabled={scale.mode === 'connecting'}
+        onClick={() => void scale.connect()}
+        title="Préndela, conecta su cable USB y toca aquí"
+        className="flex min-h-12 shrink-0 items-center gap-2.5 rounded-[10px] border border-line bg-surface px-3 text-left transition-colors hover:border-line-strong"
+      >
+        <LineArt name="scale" className="h-7 w-7 text-ink-faint" />
+        <span className="hidden max-w-20 text-[13px] leading-tight font-bold text-ink-muted xl:block">
+          {scale.mode === 'connecting' ? 'Buscando la báscula…' : 'Conectar báscula'}
+        </span>
+      </button>
+    );
+  }
+
+  const practice = scale.mode === 'practice';
   return (
-    <button
-      type="button"
-      onClick={openHardwarePage}
-      title="Ver la báscula, el lector y la impresora"
-      className={`flex min-h-12 shrink-0 items-center gap-2.5 rounded-[10px] border px-3 text-left transition-colors ${
-        scale.mode === 'practice'
-          ? 'border-mango bg-mango-wash'
-          : 'border-line bg-surface hover:border-line-strong'
+    <div
+      className={`flex min-h-12 shrink-0 items-center gap-2.5 rounded-[10px] border px-3 ${
+        practice ? 'border-mango bg-mango-wash' : 'border-line bg-surface'
       }`}
     >
-      <LineArt
-        name="scale"
-        filled={connected}
-        className={`h-7 w-7 ${connected ? 'text-pino' : 'text-ink-faint'}`}
-      />
-      {connected ? (
-        <span>
-          <span className="block leading-none whitespace-nowrap">
-            <span className="numerals text-[26px] font-bold text-ink">
-              {formatKg(scale.netMilli)}
-            </span>
-            <span className="ml-1 text-sm font-bold text-ink-muted">kg</span>
+      <LineArt name="scale" filled className="h-7 w-7 text-pino" />
+      <span>
+        <span className="block leading-none whitespace-nowrap">
+          <span className="numerals text-[26px] font-bold text-ink">
+            {formatKg(scale.netMilli)}
           </span>
-          <span
-            className={`block text-[12px] leading-tight font-bold ${scale.mode === 'practice' || scale.tareMilli > 0 ? 'text-mango' : status.tone}`}
-          >
-            {scale.mode === 'practice'
-              ? 'Peso de práctica'
-              : scale.tareMilli > 0 && scale.state === 'ok'
-                ? `Menos charola ${formatKg(scale.tareMilli)}`
-                : status.text}
-          </span>
+          <span className="ml-1 text-sm font-bold text-ink-muted">kg</span>
         </span>
-      ) : (
-        <span className="hidden text-[13px] leading-tight font-bold text-ink-muted xl:block">
-          Conectar
-          <br />
-          báscula
+        <span
+          className={`block text-[12px] leading-tight font-bold ${practice || scale.tareMilli > 0 ? 'text-mango' : status.tone}`}
+        >
+          {practice
+            ? 'Peso de práctica'
+            : scale.tareMilli > 0 && scale.state === 'ok'
+              ? `Menos charola ${formatKg(scale.tareMilli)}`
+              : status.text}
         </span>
-      )}
-    </button>
+      </span>
+    </div>
   );
 }
 
@@ -86,7 +87,7 @@ export function ScaleCaptureBar({
 }: {
   onUseWeight: (kg: string) => void;
 }): React.JSX.Element {
-  const { scale, openHardwarePage } = useHardware();
+  const { scale } = useHardware();
   const status = describeScale(scale);
 
   if (scale.mode === 'off' || scale.mode === 'connecting') {
@@ -98,7 +99,7 @@ export function ScaleCaptureBar({
           {scale.mode === 'off' && (
             <button
               type="button"
-              onClick={openHardwarePage}
+              onClick={() => void scale.connect()}
               className="font-bold text-pino underline"
             >
               conecta la báscula

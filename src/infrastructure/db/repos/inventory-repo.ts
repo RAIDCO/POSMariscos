@@ -1,76 +1,7 @@
-import type {
-  AdjustInventoryInput,
-  BatchDto,
-  ReceivePurchaseInput,
-  SupplierDto,
-} from '../../../application/types';
+import type { AdjustInventoryInput, ReceivePurchaseInput } from '../../../application/types';
 import { allocateFifo, type Batch } from '../../../domain/fifo';
-import type { BaseUnit } from '../../../domain/format';
-import { assertInt, divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
+import { assertInt, divRoundHalfUp, type Milli } from '../../../domain/money';
 import { type DbContext, recordAudit } from './outbox-audit-helper';
-
-interface RawBatchRow {
-  id: string;
-  product_id: string;
-  product_name?: string;
-  base_unit?: BaseUnit;
-  purchase_id: string | null;
-  presentation_id: string | null;
-  presentation_name?: string | null;
-  received_at: string;
-  initial_qty_milli: number;
-  remaining_qty_milli: number;
-  cost_total_cents: number;
-}
-
-export function listSuppliers(ctx: DbContext): SupplierDto[] {
-  return ctx.db
-    .prepare('SELECT id, name, phone FROM suppliers ORDER BY name ASC')
-    .all() as SupplierDto[];
-}
-
-export function createSupplier(
-  ctx: DbContext,
-  name: string,
-  phone: string | null,
-  nowIso: string,
-): SupplierDto {
-  const id = ctx.idGen.nextId();
-  ctx.db
-    .prepare('INSERT INTO suppliers (id, name, phone, updated_at) VALUES (?, ?, ?, ?)')
-    .run(id, name.trim(), phone, nowIso);
-  return { id, name: name.trim(), phone };
-}
-
-export function listActiveBatches(ctx: DbContext): BatchDto[] {
-  const rows = ctx.db
-    .prepare(
-      `SELECT b.id, b.product_id, p.name AS product_name, p.base_unit,
-              b.purchase_id, b.presentation_id, pr.name AS presentation_name,
-              b.received_at, b.initial_qty_milli, b.remaining_qty_milli, b.cost_total_cents
-       FROM batches b
-       JOIN products p ON p.id = b.product_id
-       LEFT JOIN presentations pr ON pr.id = b.presentation_id
-       WHERE b.remaining_qty_milli > 0
-       ORDER BY b.received_at ASC`,
-    )
-    .all() as RawBatchRow[];
-
-  return rows.map((r) => ({
-    id: r.id,
-    productId: r.product_id,
-    productName: r.product_name ?? '',
-    baseUnit: r.base_unit ?? 'kg',
-    purchaseId: r.purchase_id,
-    presentationId: r.presentation_id,
-    presentationName: r.presentation_name ?? null,
-    receivedAt: r.received_at,
-    initialQtyMilli: r.initial_qty_milli,
-    remainingQtyMilli: r.remaining_qty_milli,
-    costTotalCents: r.cost_total_cents,
-    costPerUnitCents: divRoundHalfUp(r.cost_total_cents * MILLI_PER_UNIT, r.initial_qty_milli),
-  }));
-}
 
 export function receivePurchase(
   ctx: DbContext,
@@ -97,9 +28,9 @@ export function receivePurchase(
     ctx.db
       .prepare(
         `INSERT INTO purchases (id, supplier_id, purchased_at, total_cost_cents, updated_at)
-         VALUES (?, ?, ?, ?, ?)`,
+         VALUES (?, NULL, ?, ?, ?)`,
       )
-      .run(purchaseId, input.supplierId ?? null, nowIso, totalCostCents, nowIso);
+      .run(purchaseId, nowIso, totalCostCents, nowIso);
 
     for (const l of input.lines) {
       const batchId = ctx.idGen.nextId();
@@ -130,11 +61,29 @@ export function receivePurchase(
   return { purchaseId, batchIds };
 }
 
+/** Writes down the difference between what there is and what the books say. */
+export function setStock(
+  ctx: DbContext,
+  productId: string,
+  stockMilli: Milli,
+  workerId: string,
+  nowIso: string,
+): void {
+  assertInt(stockMilli, 'stockMilli');
+  const books = ctx.db
+    .prepare('SELECT COALESCE(SUM(remaining_qty_milli), 0) AS qty FROM batches WHERE product_id = ?')
+    .get(productId) as { qty: number };
+  const qtyDeltaMilli = stockMilli - books.qty;
+  if (qtyDeltaMilli === 0) return;
+  adjustInventory(ctx, { productId, qtyDeltaMilli, reason: 'count_fix', workerId }, nowIso);
+}
+
+/** `byOwner` is false only for the first count of a product, which the counter may do. */
 export function adjustInventory(
   ctx: DbContext,
   input: AdjustInventoryInput,
-  pinUsed: boolean,
   nowIso: string,
+  byOwner = true,
 ): void {
   assertInt(input.qtyDeltaMilli, 'qtyDeltaMilli');
   if (input.qtyDeltaMilli === 0) {
@@ -193,7 +142,7 @@ export function adjustInventory(
             input.note ?? null,
             input.workerId,
             ctx.terminalId,
-            pinUsed ? 1 : 0,
+            byOwner ? 1 : 0,
             nowIso,
           );
       }
@@ -251,12 +200,12 @@ export function adjustInventory(
           input.note ?? null,
           input.workerId,
           ctx.terminalId,
-          pinUsed ? 1 : 0,
+          byOwner ? 1 : 0,
           nowIso,
         );
     }
 
-    if (pinUsed) {
+    if (byOwner) {
       recordAudit(ctx, {
         action: 'inventory_adjustment',
         entity: 'product',

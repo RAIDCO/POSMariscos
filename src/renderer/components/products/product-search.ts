@@ -16,7 +16,6 @@ export function searchProducts(products: ProductDto[], query: string): ProductDt
       [
         p.name,
         p.categoryName ?? '',
-        p.fridgeName ?? '',
         p.barcode ?? '',
         ...p.presentations.map((x) => x.barcode ?? ''),
       ].join(' '),

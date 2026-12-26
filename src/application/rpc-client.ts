@@ -4,61 +4,63 @@ import type { PosApi } from './ipc-contract';
 export type PosRequests = Omit<PosApi, 'chooseSerialPort' | 'onSerialPortPicker'>;
 
 /**
- * The one list of requests the screens can make. The type below refuses to compile if a method of
- * PosApi is missing here, so adding one means: contract, this list and its handler in src/main.
+ * The one list of requests the screens can make, and who may make them. Selling is for anyone;
+ * the main process refuses the rest until the owner types the passcode. The type refuses to
+ * compile if a method of PosApi is missing here, so adding one means: contract, this list and its
+ * handler in src/main.
  */
-const METHODS: Record<keyof PosRequests, true> = {
-  bootstrap: true,
-  createWorker: true,
-  renameWorker: true,
-  archiveWorker: true,
-  setCartPriceList: true,
-  setCartCustomer: true,
-  upsertCartItem: true,
-  setCartItemPriceOverride: true,
-  removeCartItem: true,
-  undoRemoveCartItem: true,
-  clearCart: true,
-  completeSale: true,
-  voidSale: true,
-  voidAndReloadSaleToCart: true,
-  listSalesInRange: true,
-  createCategory: true,
-  upsertProduct: true,
-  bulkUpdatePrices: true,
-  archiveProduct: true,
-  getProductPhotos: true,
-  prepareProduct: true,
-  saveFridge: true,
-  archiveFridge: true,
-  setProductFridge: true,
-  createSupplier: true,
-  receivePurchase: true,
-  adjustInventory: true,
-  upsertCustomer: true,
-  getCustomerLedger: true,
-  recordFiadoPayment: true,
-  adjustFiadoBalance: true,
-  openCashCut: true,
-  closeCashCut: true,
-  addCashMovement: true,
-  getProfitReport: true,
-  syncPendingOutbox: true,
-  configureCloudSync: true,
-  testCloudConnection: true,
-  changeManagerPin: true,
-  openSetup: true,
-  clearDemoData: true,
-  listPrinters: true,
-  getPrinterConfig: true,
-  configurePrinter: true,
-  printTestTicket: true,
-  reprintSaleTicket: true,
-  printCashCutTicket: true,
-  openCashDrawer: true,
+export const METHOD_ACCESS: Record<keyof PosRequests, 'anyone' | 'owner'> = {
+  bootstrap: 'anyone',
+  enterAsOwner: 'anyone',
+  leaveOwner: 'anyone',
+
+  createWorker: 'anyone',
+  setCartPriceList: 'anyone',
+  setCartCustomer: 'anyone',
+  upsertCartItem: 'anyone',
+  setCartItemPriceOverride: 'anyone', // with the passcode, or with the owner inside
+  removeCartItem: 'anyone',
+  undoRemoveCartItem: 'anyone',
+  clearCart: 'anyone',
+  completeSale: 'anyone',
+  openCashCut: 'anyone',
+  getProductPhotos: 'anyone',
+  prepareProduct: 'anyone',
+
+  createCategory: 'owner',
+  upsertProduct: 'owner',
+  archiveProduct: 'owner',
+  receivePurchase: 'owner',
+  adjustInventory: 'owner',
+
+  listSalesInRange: 'owner',
+  getProfitReport: 'owner',
+  voidSale: 'owner',
+  reprintSaleTicket: 'owner',
+
+  closeCashCut: 'owner',
+  addCashMovement: 'owner',
+
+  upsertCustomer: 'owner',
+  getCustomerLedger: 'owner',
+  recordFiadoPayment: 'owner',
+  adjustFiadoBalance: 'owner',
+
+  renameWorker: 'owner',
+  archiveWorker: 'owner',
+  changeManagerPin: 'owner',
+  clearDemoData: 'owner',
+  syncPendingOutbox: 'owner',
+  configureCloudSync: 'owner',
+  testCloudConnection: 'owner',
+  listPrinters: 'owner',
+  getPrinterConfig: 'owner',
+  configurePrinter: 'owner',
+  printTestTicket: 'owner',
+  openCashDrawer: 'owner',
 };
 
-export const RPC_METHODS = Object.keys(METHODS) as (keyof PosRequests)[];
+const RPC_METHODS = Object.keys(METHOD_ACCESS) as (keyof PosRequests)[];
 
 export function createPosRequests(
   send: (method: string, args: unknown[]) => Promise<unknown>,

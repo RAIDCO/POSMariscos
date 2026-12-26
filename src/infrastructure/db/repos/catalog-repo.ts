@@ -1,5 +1,4 @@
 import type {
-  BulkPriceUpdateInput,
   CategoryDto,
   PresentationDto,
   ProductDto,
@@ -8,7 +7,8 @@ import type {
 } from '../../../application/types';
 import type { BaseUnit } from '../../../domain/format';
 import { assertInt, divRoundHalfUp, MILLI_PER_UNIT } from '../../../domain/money';
-import { type DbContext, recordAudit } from './outbox-audit-helper';
+import { setStock } from './inventory-repo';
+import type { DbContext } from './outbox-audit-helper';
 import { savePresentations } from './presentations-repo';
 import { saveProductPhoto } from './product-photos-repo';
 
@@ -21,9 +21,6 @@ interface RawProductRow {
   base_unit: BaseUnit;
   retail_price_cents: number;
   wholesale_price_cents: number;
-  min_stock_milli: number;
-  fridge_id: string | null;
-  fridge_name: string | null;
   icon: string | null;
   photo_at: string | null;
   fast_key: number;
@@ -86,11 +83,10 @@ export function listProducts(ctx: DbContext): ProductDto[] {
     .prepare(
       `SELECT p.id, p.name, p.barcode, p.category_id, c.name AS category_name,
               p.base_unit, p.retail_price_cents, p.wholesale_price_cents,
-              p.min_stock_milli, p.fast_key, p.active,
-              p.fridge_id, f.name AS fridge_name, p.icon, ph.updated_at AS photo_at
+              p.fast_key, p.active,
+              p.icon, ph.updated_at AS photo_at
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
-       LEFT JOIN fridges f ON f.id = p.fridge_id
        LEFT JOIN product_photos ph ON ph.product_id = p.id
        WHERE p.active = 1
        ORDER BY p.fast_key DESC, p.name ASC`,
@@ -151,16 +147,11 @@ export function listProducts(ctx: DbContext): ProductDto[] {
       baseUnit: p.base_unit,
       retailPriceCents: p.retail_price_cents,
       wholesalePriceCents: p.wholesale_price_cents,
-      minStockMilli: p.min_stock_milli,
       fastKey: p.fast_key === 1,
       active: p.active === 1,
-      fridgeId: p.fridge_id,
-      fridgeName: p.fridge_name,
       icon: p.icon,
       photoAt: p.photo_at,
       stockMilli,
-      // Nobody has counted it yet, so there is nothing to say about it running out.
-      isLowStockAlert: latestBatch !== undefined && stockMilli <= p.min_stock_milli,
       lastEntryAt: latestBatch ? latestBatch.received_at : null,
       latestCostPerUnitCents,
       presentations: prodPres,
@@ -175,7 +166,6 @@ export function upsertProduct(
 ): ProductDto {
   assertInt(input.retailPriceCents, 'retailPriceCents');
   assertInt(input.wholesalePriceCents, 'wholesalePriceCents');
-  assertInt(input.minStockMilli, 'minStockMilli');
 
   const productId = input.id ?? ctx.idGen.nextId();
   const run = ctx.db.transaction(() => {
@@ -183,9 +173,9 @@ export function upsertProduct(
       .prepare(
         `INSERT INTO products (
            id, name, barcode, category_id, base_unit,
-           retail_price_cents, wholesale_price_cents, min_stock_milli,
+           retail_price_cents, wholesale_price_cents,
            fast_key, active, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            barcode = excluded.barcode,
@@ -193,7 +183,6 @@ export function upsertProduct(
            base_unit = excluded.base_unit,
            retail_price_cents = excluded.retail_price_cents,
            wholesale_price_cents = excluded.wholesale_price_cents,
-           min_stock_milli = excluded.min_stock_milli,
            fast_key = excluded.fast_key,
            updated_at = excluded.updated_at`,
       )
@@ -205,20 +194,20 @@ export function upsertProduct(
         input.baseUnit,
         input.retailPriceCents,
         input.wholesalePriceCents,
-        input.minStockMilli,
         input.fastKey ? 1 : 0,
         nowIso,
       );
 
-    // Older callers do not know about fridges or pictures; leaving them out must not erase them.
-    if (input.fridgeId !== undefined) {
-      ctx.db.prepare('UPDATE products SET fridge_id = ? WHERE id = ?').run(input.fridgeId, productId);
-    }
+    // Leaving the picture out must not erase it.
     if (input.icon !== undefined) {
       ctx.db.prepare('UPDATE products SET icon = ? WHERE id = ?').run(input.icon, productId);
     }
     if (input.photo !== undefined) saveProductPhoto(ctx, productId, input.photo, nowIso);
     if (input.presentations) savePresentations(ctx, productId, input.presentations, nowIso);
+    if (input.countedMilli !== undefined) {
+      if (!input.workerId) throw new Error('Someone must answer for the count');
+      setStock(ctx, productId, input.countedMilli, input.workerId, nowIso);
+    }
   });
   run();
 
@@ -226,53 +215,3 @@ export function upsertProduct(
   if (!found) throw new Error('Failed to load upserted product');
   return found;
 }
-
-export function bulkUpdatePrices(
-  ctx: DbContext,
-  updates: BulkPriceUpdateInput['updates'],
-  workerId: string,
-  nowIso: string,
-): void {
-  const run = ctx.db.transaction(() => {
-    const beforeAfter: Record<string, unknown>[] = [];
-    for (const u of updates) {
-      assertInt(u.retailPriceCents, 'retailPriceCents');
-      assertInt(u.wholesalePriceCents, 'wholesalePriceCents');
-      const prev = ctx.db
-        .prepare('SELECT retail_price_cents, wholesale_price_cents FROM products WHERE id = ?')
-        .get(u.productId) as
-        | { retail_price_cents: number; wholesale_price_cents: number }
-        | undefined;
-      if (!prev) continue;
-
-      ctx.db
-        .prepare(
-          `UPDATE products
-           SET retail_price_cents = ?, wholesale_price_cents = ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(u.retailPriceCents, u.wholesalePriceCents, nowIso, u.productId);
-
-      beforeAfter.push({
-        productId: u.productId,
-        before: prev,
-        after: {
-          retail_price_cents: u.retailPriceCents,
-          wholesale_price_cents: u.wholesalePriceCents,
-        },
-      });
-    }
-
-    recordAudit(ctx, {
-      action: 'bulk_price_update',
-      entity: 'products',
-      entityId: null,
-      workerId,
-      pinUsed: true,
-      detail: { updates: beforeAfter },
-      nowIso,
-    });
-  });
-  run();
-}
-

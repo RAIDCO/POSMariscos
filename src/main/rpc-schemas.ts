@@ -21,18 +21,12 @@ export const completeSaleSchema = z.object({
     )
     .min(1),
   printReceipt: z.boolean().optional(),
-  replacesSaleId: z.string().optional(),
 });
 
 export const voidSaleSchema = z.object({
   saleId: z.string().min(1),
   reason: z.string().min(1),
   workerId: z.string().min(1),
-  pin: z.string().min(1),
-});
-
-export const voidAndReloadSchema = voidSaleSchema.extend({
-  targetCartId: z.string().min(1),
 });
 
 /** The screens shrink every photo to about 20 KB before sending it; this leaves plenty of room. */
@@ -56,13 +50,11 @@ export const upsertProductSchema = z.object({
   baseUnit: baseUnitSchema,
   retailPriceCents: centsSchema,
   wholesalePriceCents: centsSchema,
-  minStockMilli: z.number().int().nonnegative().max(MAX_QTY_MILLI),
   fastKey: z.boolean(),
-  fridgeId: z.string().min(1).nullable().optional(),
   icon: z.string().min(1).max(40).nullable().optional(),
   photo: photoSchema.nullable().optional(),
+  countedMilli: z.number().int().nonnegative().max(MAX_QTY_MILLI).optional(),
   workerId: z.string().min(1).optional(),
-  pin: z.string().optional(),
   presentations: z
     .array(
       z.object({
@@ -75,22 +67,7 @@ export const upsertProductSchema = z.object({
     .optional(),
 });
 
-export const bulkUpdatePricesSchema = z.object({
-  pin: z.string().min(1),
-  workerId: z.string().min(1),
-  updates: z
-    .array(
-      z.object({
-        productId: z.string().min(1),
-        retailPriceCents: centsSchema,
-        wholesalePriceCents: centsSchema,
-      }),
-    )
-    .min(1),
-});
-
 export const receivePurchaseSchema = z.object({
-  supplierId: z.string().nullable().optional(),
   lines: z
     .array(
       z.object({
@@ -109,7 +86,6 @@ export const adjustInventorySchema = z.object({
   reason: adjustmentReasonSchema,
   note: z.string().optional(),
   workerId: z.string().min(1),
-  pin: z.string().optional(),
 });
 
 export const upsertCustomerSchema = z.object({
@@ -125,7 +101,6 @@ export const configureCloudSyncSchema = z.object({
   email: z.string().nullable().optional(),
   password: z.string().nullable().optional(),
   workerId: z.string().min(1),
-  pin: z.string().min(1),
 });
 
 export const configurePrinterSchema = z.object({
@@ -144,9 +119,4 @@ export const cashMovementSchema = z.object({
 export const dateRangeSchema = z.object({
   fromIso: z.iso.datetime().nullable(),
   toIso: z.iso.datetime().nullable(),
-});
-
-export const fridgeSchema = z.object({
-  id: z.string().min(1).optional(),
-  name: z.string().trim().min(1).max(40),
 });

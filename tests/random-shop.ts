@@ -66,18 +66,10 @@ export const ACTIONS: Record<string, Action> = {
     if (part > 0) payments.push({ method: second as typeof first, amountCents: part });
     await s.service.completeSale({ cartId: cart.id, payments, printReceipt: c % 2 === 0 });
   },
-  cancelSale: (s, a, b) => {
+  cancelSale: (s, a) => {
     const sale = pick(s.service.listSales(50), a);
     if (!sale) return;
-    const input = { saleId: sale.id, reason: 'Prueba', workerId: s.worker.id, pin: somePin(b) };
-    s.service.voidSale(input);
-  },
-  correctSale: (s, a, b, c) => {
-    const sale = pick(s.service.listSales(50), a);
-    if (!sale) return;
-    const input = { saleId: sale.id, reason: 'Prueba', workerId: s.worker.id, pin: somePin(b) };
-    const cart = pick(s.service.listCarts(), c)!;
-    s.service.voidAndReloadSaleToCart({ ...input, targetCartId: cart.id });
+    s.service.voidSale({ saleId: sale.id, reason: 'Prueba', workerId: s.worker.id });
   },
   payDebt: (s, a, b, c) => {
     const customer = pick(s.service.listCustomers(), a)!;
@@ -85,10 +77,10 @@ export const ACTIONS: Record<string, Action> = {
     const amount = c % 3 === 0 ? debt : (b % (debt + 500)) + 1;
     s.service.recordFiadoPayment(customer.id, amount, pick(['cash', 'transfer', 'card'], c)!);
   },
-  correctDebt: (s, a, b, c) => {
+  correctDebt: (s, a, b) => {
     const customer = pick(s.service.listCustomers(), a)!;
     const delta = (b % 40_000) - 20_000;
-    s.service.adjustFiadoBalance(customer.id, delta, 'Prueba', s.worker.id, somePin(c));
+    s.service.adjustFiadoBalance(customer.id, delta, 'Prueba', s.worker.id);
   },
   adjustStock: (s, a, b, c) => {
     const reason = pick(['home_use', 'shrinkage', 'other', 'count_fix'] as const, b)!;
@@ -98,18 +90,17 @@ export const ACTIONS: Record<string, Action> = {
       qtyDeltaMilli: sign * someQty(c),
       reason,
       workerId: s.worker.id,
-      pin: somePin(b),
     });
   },
-  pricesOfTheDay: (s, a, b, c) => {
+  editProduct: (s, a, b, c) => {
     const p = pick(s.service.listProducts(), a)!;
     const retail = somePrice(b);
-    s.service.bulkUpdatePrices({
-      updates: [
-        { productId: p.id, retailPriceCents: retail, wholesalePriceCents: Math.ceil(retail * 0.9) },
-      ],
-      workerId: s.worker.id,
-      pin: somePin(c),
+    s.service.upsertProduct({
+      ...p,
+      retailPriceCents: retail,
+      wholesalePriceCents: Math.ceil(retail * 0.9),
+      // "Hay ahora": what somebody counted, sometimes nothing at all.
+      ...(c % 2 ? { countedMilli: c % 5 === 0 ? 0 : someQty(c), workerId: s.worker.id } : {}),
     });
   },
   newProduct: (s, a, b, c) => {
@@ -119,11 +110,10 @@ export const ACTIONS: Record<string, Action> = {
       baseUnit: b % 3 === 0 ? 'piece' : 'kg',
       retailPriceCents: price,
       wholesalePriceCents: price,
-      minStockMilli: 0,
       fastKey: c % 2 === 0,
       presentations: c % 3 === 0 ? [{ name: 'Bolsa', qtyMilli: 2000 }] : [],
     });
-    if (c % 5 === 0) s.store.archiveProduct(product.id, s.worker.id, somePin(b));
+    if (c % 5 === 0) s.store.archiveProduct(product.id, s.worker.id);
   },
   priceAndCount: (s, a, b, c) => {
     const product = pick(s.service.listProducts(), a)!;
@@ -134,9 +124,9 @@ export const ACTIONS: Record<string, Action> = {
       ...(c % 3 === 0 ? {} : { stockMilli: someQty(c) }),
     });
   },
-  stopSelling: (s, a, b) => {
+  stopSelling: (s, a) => {
     if (s.service.listProducts().length > 3)
-      s.store.archiveProduct(pick(s.service.listProducts(), a)!.id, s.worker.id, somePin(b));
+      s.store.archiveProduct(pick(s.service.listProducts(), a)!.id, s.worker.id);
   },
   openOrCloseDrawer: (s, a, b) => {
     const cut = s.service.getActiveCashCut();

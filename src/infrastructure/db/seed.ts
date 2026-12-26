@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { PosRepositoryPort } from '../../application/ports';
 
-/** Sample store for trying the app. Ajustes, Instalación clears it before real use. */
+/** Sample store for trying the app. Ajustes clears it before real use. */
 export function seedMariscosDatabaseIfEmpty(
   db: Database.Database,
   repo: PosRepositoryPort,
@@ -27,11 +27,7 @@ export function seedMariscosDatabaseIfEmpty(
   const catCongelados = repo.createCategory('Congelados y Surimi');
   const catSalsas = repo.createCategory('Salsas y Complementos');
 
-  // 3. Suppliers
-  const supPacifico = repo.createSupplier('Distribuidora Mar del Pacífico (Sinaloa)', '449-123-4567', nowIso);
-  const supGolfo = repo.createSupplier('Abarrotes y Salsas La Costa', '449-987-6543', nowIso);
-
-  // 4. Products + Presentations
+  // 3. Products + Presentations
   const camaronGrande = repo.upsertProduct(
     {
       name: 'Camarón Cristal Grande S/C',
@@ -41,7 +37,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 24500, // $245.00/kg menudeo
       wholesalePriceCents: 21800, // $218.00/kg mayoreo
-      minStockMilli: 15000, // 15 kg min
       fastKey: true,
       presentations: [
         { name: 'Medio Kilo (500 g)', qtyMilli: 500 },
@@ -61,7 +56,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 26000,
       wholesalePriceCents: 23500,
-      minStockMilli: 10000,
       fastKey: true,
       presentations: [
         { name: 'Medio Kilo (500 g)', qtyMilli: 500 },
@@ -80,7 +74,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 13500,
       wholesalePriceCents: 11500,
-      minStockMilli: 12000,
       fastKey: true,
       presentations: [
         { name: 'Caja 10 kg', qtyMilli: 10000 },
@@ -99,7 +92,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 12500,
       wholesalePriceCents: 10800,
-      minStockMilli: 8000,
       fastKey: true,
       presentations: [{ name: 'Medio Kilo (500 g)', qtyMilli: 500 }],
     },
@@ -115,7 +107,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 34000,
       wholesalePriceCents: 31000,
-      minStockMilli: 6000, // 2.5 kg in stock, so it shows up under "Por surtir"
       fastKey: true,
       presentations: [{ name: 'Caja Peso Variable', qtyMilli: null }],
     },
@@ -131,7 +122,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'kg',
       retailPriceCents: 11800,
       wholesalePriceCents: 9800,
-      minStockMilli: 10000,
       fastKey: true,
       presentations: [
         { name: 'Paquete 500 g', qtyMilli: 500 },
@@ -150,7 +140,6 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'piece',
       retailPriceCents: 2800,
       wholesalePriceCents: 2300,
-      minStockMilli: 12000, // 12 pzas
       fastKey: true,
       presentations: [{ name: 'Caja 24 piezas', qtyMilli: 24000 }],
     },
@@ -166,31 +155,15 @@ export function seedMariscosDatabaseIfEmpty(
       baseUnit: 'piece',
       retailPriceCents: 4500,
       wholesalePriceCents: 3900,
-      minStockMilli: 10000,
       fastKey: true,
       presentations: [{ name: 'Caja 15 paquetes', qtyMilli: 15000 }],
     },
     nowIso,
   );
 
-  // Where things live. Salsas and tostadas are on a shelf, so they have no fridge.
-  const fridges = db.prepare('SELECT id FROM fridges WHERE active = 1 ORDER BY sort_order').all() as {
-    id: string;
-  }[];
-  const place = db.prepare('UPDATE products SET fridge_id = ? WHERE id = ?');
-  const layout = [
-    [camaronGrande, camaronPacotilla],
-    [fileteTilapia, cevichePescado, pulpoCocido],
-    [surimiBarra],
-  ];
-  layout.forEach((products, i) => {
-    for (const p of products) place.run(fridges[i]?.id ?? null, p.id);
-  });
-
-  // 5. Initial Purchases & Batches
+  // 4. Initial Purchases & Batches
   repo.receivePurchase(
     {
-      supplierId: supPacifico.id,
       lines: [
         { productId: camaronGrande.id, qtyMilli: 29400, costTotalCents: 514500 }, // 3 boxes weighed at 29.4 kg ($175/kg cost)
         { productId: camaronPacotilla.id, qtyMilli: 15000, costTotalCents: 285000 }, // 15 kg ($190/kg cost)
@@ -202,10 +175,8 @@ export function seedMariscosDatabaseIfEmpty(
     oneDayAgoIso,
   );
 
-  // An older entry, so the log has more than one day in it.
   repo.receivePurchase(
     {
-      supplierId: supPacifico.id,
       lines: [{ productId: fileteTilapia.id, qtyMilli: 18000, costTotalCents: 162000 }],
     },
     fiveDaysAgoIso,
@@ -214,7 +185,6 @@ export function seedMariscosDatabaseIfEmpty(
   // Salsas & Tostadas
   repo.receivePurchase(
     {
-      supplierId: supGolfo.id,
       lines: [
         {
           productId: salsaHuichol.id,
@@ -231,7 +201,7 @@ export function seedMariscosDatabaseIfEmpty(
     oneDayAgoIso,
   );
 
-  // 6. Customers (including wholesale restaurant & fiado customer)
+  // 5. Customers (including wholesale restaurant & fiado customer)
   repo.upsertCustomer(
     {
       name: 'Mariscos El Faro (Restaurante)',

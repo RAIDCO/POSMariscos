@@ -106,7 +106,7 @@ export function FieldGroup({
   );
 }
 
-/** A choice among a few things that have names, like fridges or boxes. */
+/** A choice among a few things that have names. */
 export function ChoiceChip({
   selected,
   className = '',
@@ -128,7 +128,7 @@ export function ChoiceChip({
   );
 }
 
-/** The manager's PIN, always masked and never offered to the browser's password memory. */
+/** The owner's passcode, always masked and never offered to the browser's password memory. */
 export function PinInput({
   value,
   onChange,
@@ -215,23 +215,6 @@ export function Panel({
   as?: 'section' | 'div' | 'form' | 'article' | undefined;
 }): React.JSX.Element {
   return <Tag className={`rounded-2xl border border-line bg-surface ${className}`}>{children}</Tag>;
-}
-
-export function PanelTitle({
-  children,
-  aside,
-  className = '',
-}: {
-  children: React.ReactNode;
-  aside?: React.ReactNode | undefined;
-  className?: string | undefined;
-}): React.JSX.Element {
-  return (
-    <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`}>
-      <h2 className="text-base font-extrabold text-ink">{children}</h2>
-      {aside}
-    </div>
-  );
 }
 
 export function EmptyState({

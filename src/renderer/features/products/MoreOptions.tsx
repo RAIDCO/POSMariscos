@@ -1,16 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CategoryDto } from '../../../application/types';
-import { Field } from '../../components/ui/controls';
-import { PresentationsEditor } from './PresentationsEditor';
+import { Button, Field } from '../../components/ui/controls';
 import type { ProductDraft } from './product-draft';
 
 /** Everything about a product that can wait or never be filled in. */
-export function OptionalFields({
+export function MoreOptions({
   draft,
   set,
   categories,
   newCategory,
   onNewCategory,
+  onRemove,
 }: {
   draft: ProductDraft;
   set: (patch: Partial<ProductDraft>) => void;
@@ -18,29 +18,13 @@ export function OptionalFields({
   /** null while choosing from the list; text while writing a new one. */
   newCategory: string | null;
   onNewCategory: (name: string | null) => void;
+  /** null for a product that does not exist yet. */
+  onRemove: (() => Promise<void>) | null;
 }): React.JSX.Element {
-  const unit = draft.baseUnit === 'kg' ? 'kilo' : 'pieza';
+  const [removing, setRemoving] = useState(false);
   return (
-    <div className="mt-4 space-y-5">
+    <div className="mt-4 space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={`Precio de mayoreo por ${unit}`} hint="Vacío: igual que menudeo.">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={draft.wholesale}
-            onChange={(e) => set({ wholesale: e.target.value })}
-            className="field-control numerals text-2xl font-bold"
-          />
-        </Field>
-        <Field label="Código de barras" hint="Pasa el producto por el lector y se llena solo.">
-          <input
-            type="text"
-            data-scan-field
-            value={draft.barcode}
-            onChange={(e) => set({ barcode: e.target.value })}
-            className="field-control"
-          />
-        </Field>
         <Field label="Categoría">
           {newCategory === null ? (
             <select
@@ -70,25 +54,16 @@ export function OptionalFields({
             />
           )}
         </Field>
-        <Field
-          label={`Va en "Por surtir" cuando queden menos de`}
-          hint={`En ${draft.baseUnit === 'kg' ? 'kilos' : 'piezas'}. Vacío: solo cuando se acabe.`}
-        >
+        <Field label="Código de barras" hint="Pasa el producto por el lector y se llena solo.">
           <input
             type="text"
-            inputMode="decimal"
-            value={draft.minStock}
-            onChange={(e) => set({ minStock: e.target.value })}
+            data-scan-field
+            value={draft.barcode}
+            onChange={(e) => set({ barcode: e.target.value })}
             className="field-control"
           />
         </Field>
       </div>
-
-      <PresentationsEditor
-        value={draft.presentations}
-        baseUnit={draft.baseUnit}
-        onChange={(presentations) => set({ presentations })}
-      />
 
       <label className="flex min-h-10 items-center gap-2.5 text-sm text-ink">
         <input
@@ -99,6 +74,25 @@ export function OptionalFields({
         />
         Mostrarlo en Favoritos, lo primero que se ve al vender
       </label>
+
+      {onRemove &&
+        (removing ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-chile-wash px-4 py-3">
+            <p className="min-w-52 flex-1 text-sm text-ink">
+              Deja de aparecer para vender. Sus ventas anteriores no se borran.
+            </p>
+            <Button variant="danger" onClick={() => void onRemove()}>
+              Sí, quitarlo
+            </Button>
+            <Button variant="ghost" onClick={() => setRemoving(false)}>
+              No
+            </Button>
+          </div>
+        ) : (
+          <Button variant="ghost" className="-ml-4 text-chile" onClick={() => setRemoving(true)}>
+            Ya no vendo este producto
+          </Button>
+        ))}
     </div>
   );
 }
